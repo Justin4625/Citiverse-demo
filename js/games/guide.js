@@ -55,11 +55,12 @@ export function guide(host, steps, { onDone = () => {}, buddy = null, voice = nu
     if (ended) return;
     const step = steps[index];
     if (step?.free) {
-      // Nothing dimmed, no spotlight: the bubble sits low, above the GO button.
+      // Nothing dimmed, no spotlight: the bubble sits high, under the top buttons, so the
+      // Twinny (low on the map) and the fingers on the map stay in view.
       for (const b of Object.values(blocks)) Object.assign(b.style, { width: '0px', height: '0px' });
-      bubble.style.top = '';
-      bubble.style.bottom = 'calc(env(safe-area-inset-bottom, 0px) + 116px)';
-      bubble.classList.remove('is-below');
+      bubble.style.top = 'calc(env(safe-area-inset-top, 0px) + 104px)';
+      bubble.style.bottom = '';
+      bubble.classList.add('is-below');
       frame = requestAnimationFrame(place);
       return;
     }

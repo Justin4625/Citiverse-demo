@@ -2631,3 +2631,20 @@ body:has(.route:not([hidden])) .status { top: calc(var(--top) + 150px); }
 }
 @keyframes guide-buddy-talk { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg) translateY(-2px); } }
 @media (prefers-reduced-motion: reduce) { .guide__buddy { animation: none; } }
+
+/* Demo: a Buddy (or the logo) talking in a dialog, and the invisible tap area over a 3D stop. */
+.demo-talk { z-index: 30; }
+.demo-talk__line { margin: 4px 0 0; font-size: 0.98rem; line-height: 1.4; }
+.demo-talk__line + .demo-talk__line { margin-top: 8px; font-weight: 700; }
+.demo-hotspot {
+  position: fixed;
+  z-index: 4;
+  width: 110px;
+  height: 150px;
+  padding: 0;
+  translate: -50% -60%;
+  background: none;
+  border: 0;
+  border-radius: 40px;
+  -webkit-tap-highlight-color: transparent;
+}

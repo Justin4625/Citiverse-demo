@@ -30,7 +30,7 @@ export function createStopPanel(root, { onCollect, onPlayed, getDifficulty, onRo
   let onSite = true;
 
   root.addEventListener('click', (e) => {
-    if (e.target.closest('[data-close]') || (e.target === root && !root.dataset.locked)) close();
+    if (e.target.closest('[data-close]') || (e.target === root && !root.dataset.keepOpen)) close();
   });
 
   // locked: no close button and no closing by tapping beside the card, so a stamp that is
@@ -38,8 +38,8 @@ export function createStopPanel(root, { onCollect, onPlayed, getDifficulty, onRo
   function shell(bodyHtml, { banner = false, hero = false, game = false, locked = false } = {}) {
     // The card slides up only when the panel opens; a new step inside it just fades its content in.
     const opening = root.hidden || root.classList.contains('is-leaving');
-    if (locked) root.dataset.locked = '1';
-    else delete root.dataset.locked;
+    if (locked) root.dataset.keepOpen = '1';
+    else delete root.dataset.keepOpen;
     const { name, role } = stop.character;
     root.innerHTML = `
       <div class="stop-panel__card${game ? ' stop-panel__card--game' : ''}${opening ? '' : ' is-step'}" style="${themeVars(loc.id)}">
@@ -223,5 +223,15 @@ export function createStopPanel(root, { onCollect, onPlayed, getDifficulty, onRo
     hide(root, { then: () => { root.innerHTML = ''; } });
   }
 
-  return { open, close };
+  // Tests only (?e2e): finish the running minigame with a fixed result, as if it was played.
+  function skipGame() {
+    if (!cleanupGame && !root.querySelector('.game-host')) return;
+    cleanupGame?.();
+    cleanupGame = null;
+    document.querySelectorAll('.guide').forEach((g) => g.remove()); // a practice round's tips
+    const result = { correct: 3, total: 3, summary: 'goed' };
+    showReward(result, onPlayed(loc, result, { onSite, gameId: stop.game }));
+  }
+
+  return { open, close, skipGame };
 }

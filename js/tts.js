@@ -25,6 +25,7 @@ const TARGETS = [
   '.battle__topic', // Overtuig de stad: the statement
   '.speech-attack', // Overtuig de stad: Opiny's answer
   '.noe__karin', // Nep of echt: the closing line
+  '.demo-talk__line', // demo: what a Buddy says in a dialog
   '[data-tts]',
 ].join(',');
 

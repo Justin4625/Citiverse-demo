@@ -13,6 +13,7 @@ import { show, hide, setOrigin } from './ui.js';
 import { initTts } from './tts.js';
 import { newDemo, load as loadDemo, save as saveDemo } from './demo/flow.js';
 import { applyLocks, canTapStop, installLockGuard } from './demo/locks.js';
+import { createDemo } from './demo/demo.js';
 
 // The demo has no GPS: the player is placed (and later walked) by the demo itself.
 
@@ -42,16 +43,26 @@ const els = {
 let stamps = loadStamps();
 // The demo's step, spawn and next stop (js/demo/flow.js); saved on every change.
 let demo = loadDemo(localStorage) ?? newDemo(LOCATIONS);
+let demoRun = null; // js/demo/demo.js, started after the splash
+let lastXp = 0; // XP of the last played game, recorded with its stamp
+let opens = 0; // stop panels opened (for tests)
 let position = null;
 
 const gameMap = createGameMap('map', LOCATIONS, RADIUS_M);
 // Stops with a character open a panel first; the stamp comes after helping them.
 const stopPanel = createStopPanel(els.stopPanel, {
   // Back from a stop: the camera flies back out to the player.
-  onClose: () => gameMap.unfocus(),
-  onCollect: (loc) => collect(loc, { onSite: false }),
+  onClose: () => {
+    gameMap.unfocus();
+    demoRun?.onPanelClosed();
+  },
+  onCollect: (loc) => {
+    collect(loc, { onSite: false });
+    demoRun?.onCollected(loc, lastXp);
+  },
   onPlayed: (loc, result, { onSite, gameId }) => {
     const outcome = recordGame(loc.id, result, { onSite, gameId, stamps, totalStops: LOCATIONS.length });
+    lastXp = outcome.xpGained;
     renderLevel();
     return outcome;
   },
@@ -67,6 +78,7 @@ function setDemo(next) {
   demo = next;
   saveDemo(demo, localStorage);
   locks();
+  render();
 }
 const locks = () => applyLocks(demo, { levelChip: els.levelChip, bookToggle: els.bookToggle, book: els.book, gameMap });
 
@@ -122,12 +134,13 @@ function render() {
   );
 
   // Arriving at a stop you can play: say once that the stop is awake and waits for a tap.
+  // Only a stop the demo lets you play calls for help.
   const target = nearestCollectable();
-  if (target && target.id !== calledFor) {
+  if (target && target.id !== calledFor && canTapStop(demo, target.id)) {
     const character = characterOf(target.id);
     showStatus(`${character ? `${character.name} heeft je hulp nodig` : target.name}. Tik op de stop!`);
   }
-  calledFor = target?.id ?? null;
+  calledFor = target && canTapStop(demo, target.id) ? target.id : null;
 
   renderStampRow(els.stampRow, LOCATIONS, stamps);
   renderRoute();
@@ -145,6 +158,14 @@ function renderBookList() {
 const OFF_ROUTE_M = 40;
 const REROUTE_AFTER_MS = 8000;
 let route = null; // { loc, data, fetchedAt, loading }
+
+// Resolves with the route's data once the route that startRoute asked for has come in.
+function awaitRoute() {
+  return new Promise((resolve) => {
+    const check = () => (route?.data ? resolve(route.data) : setTimeout(check, 100));
+    check();
+  });
+}
 
 async function startRoute(loc) {
   if (!position) return;
@@ -300,6 +321,7 @@ function enterStop(loc) {
   if (!loc) return;
   if (!hasStop(loc.id)) return collect(loc);
   closeSheets();
+  opens++;
   stopPanel.open(loc, { isCollected: Boolean(stamps[loc.id]), isOnSite: Boolean(isNear(loc)) });
 }
 
@@ -311,7 +333,9 @@ function onStopTapped(id) {
     showStatus('Deze stop speel je in de echte game.');
     return;
   }
-  if (diving || !hasStop(loc.id)) {
+  // A second tap while the camera still dives at the stop is ignored: one panel, once.
+  if (diving) return;
+  if (!hasStop(loc.id)) {
     enterStop(loc);
     return;
   }
@@ -376,10 +400,18 @@ document.getElementById('splashStart').addEventListener('click', () => {
   splash.classList.add('splash--out');
   // A timer, not animationend: with reduced motion the fade-out never runs.
   setTimeout(() => (splash.hidden = true), 450);
+  setTimeout(() => demoRun.run(), 700);
 });
 
-// Until the demo flow places you, you stand at Centraal.
-placePlayer({ lat: LOCATIONS[0].lat - 0.00025, lng: LOCATIONS[0].lng, accuracy: 5 });
+// You stand at your start stop, or at the second one once the walk is behind you.
+placePlayer(standAt(LOCATIONS.find((l) => l.id === (['stop2', 'end'].includes(demo.step) ? demo.nextId : demo.spawnId))));
+demoRun = createDemo({
+  gameMap,
+  els,
+  get: () => demo,
+  set: setDemo,
+  actions: { placePlayer, standAt, tapStop: onStopTapped, awaitRoute, isOpen },
+});
 
 // Test handle for tests/e2e (only with ?e2e in the URL).
 if (new URLSearchParams(location.search).has('e2e')) {
@@ -390,6 +422,12 @@ if (new URLSearchParams(location.search).has('e2e')) {
     tapStop: onStopTapped,
     // Puts the player next to a stop, in range.
     place: (id) => placePlayer(standAt(LOCATIONS.find((l) => l.id === id))),
+    skipGame: () => stopPanel.skipGame(),
+    run: () => demoRun.run(),
+    route: () => (route ? { to: route.loc.id, points: route.data?.coords.length ?? 0 } : null),
+    get opens() {
+      return opens;
+    },
   };
 }
 

@@ -8,6 +8,8 @@ for (const [width, height] of [[390, 844], [390, 667]]) {
   const page = await open({ width, height, url: `${BASE}?e2e` });
   await page.tap('#splashStart');
   await sleep(2500);
+  // The demo's own notice is not part of this test.
+  await page.ev(`document.querySelectorAll('.demo-talk').forEach((d) => d.remove())`);
   await page.ev(`window.__demo.setStep('rotate')`);
   await page.ev(`import('./js/games/guide.js').then(({ guide }) => {
     window.__ok = false;
@@ -22,8 +24,8 @@ for (const [width, height] of [[390, 844], [390, 667]]) {
   t.ok(await page.ev(`[...document.querySelectorAll('.guide__block')].every((b) => b.offsetWidth * b.offsetHeight === 0 || getComputedStyle(b).display === 'none')`), `${size} a free step dims nothing`);
   const hit = await page.ev(`(() => { const r = document.querySelector('#map').getBoundingClientRect(); const el = document.elementFromPoint(r.width / 2, r.height * 0.45); return el?.tagName + '.' + el?.className; })()`);
   t.ok(hit.startsWith('CANVAS') || hit.includes('maplibregl'), `${size} the map takes touches in a free step (${hit})`);
-  const bubble = await page.ev(`(() => { const b = document.querySelector('.guide__bubble').getBoundingClientRect(); const go = document.querySelector('#bookToggle').getBoundingClientRect(); return { bottom: b.bottom, goTop: go.top, top: b.top }; })()`);
-  t.ok(bubble.bottom <= bubble.goTop && bubble.top > height / 2, `${size} a free step's bubble sits low, above GO (${JSON.stringify(bubble)})`);
+  const bubble = await page.ev(`(() => { const b = document.querySelector('.guide__bubble').getBoundingClientRect(); const logo = document.querySelector('#levelChip').getBoundingClientRect(); return { top: b.top, bottom: b.bottom, logoBottom: logo.bottom }; })()`);
+  t.ok(bubble.top >= bubble.logoBottom - 30 && bubble.bottom < height / 2, `${size} a free step's bubble sits high, under the top buttons (${JSON.stringify(bubble)})`);
   await page.shot('guide-free');
 
   await page.ev('window.__ok = true');

@@ -598,7 +598,7 @@ export function createGameMap(container, locations, radiusM) {
   }
 
   const viewCallbacks = [];
-  const view = () => ({ bearing: map.getBearing(), zoom: map.getZoom() });
+  const view = () => ({ bearing: map.getBearing(), zoom: map.getZoom(), minZoom: map.getMinZoom(), maxZoom: map.getMaxZoom() });
   map.on('rotate', () => viewCallbacks.forEach((cb) => cb(view())));
   map.on('zoom', () => viewCallbacks.forEach((cb) => cb(view())));
 
