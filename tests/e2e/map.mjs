@@ -5,6 +5,8 @@ const t = checker('map');
 const page = await open({ url: `${BASE}?e2e` });
 await page.tap('#splashStart');
 await sleep(3000);
+// Zooming by hand is unlocked from the tutorial's rotate step on.
+await page.ev(`window.__demo.setStep('rotate')`);
 const view = await page.ev('JSON.stringify(window.__demo.map.view())');
 const v = JSON.parse(view);
 t.ok(Number.isFinite(v.bearing) && Number.isFinite(v.zoom), `view() gives numbers ${view}`);
