@@ -189,6 +189,9 @@ function collect(loc, { onSite = true } = {}) {
   renderLevel();
 }
 
+// A spot 25 m south of a stop: in range, with the stop ahead on the tilted map.
+const standAt = (loc) => ({ lat: loc.lat - 0.000225, lng: loc.lng, accuracy: 5 });
+
 // Puts the player at `fix` ({ lat, lng, accuracy }); the map walks it there when it is close.
 function placePlayer(fix) {
   position = fix;
@@ -385,6 +388,8 @@ if (new URLSearchParams(location.search).has('e2e')) {
     state: () => demo,
     setStep: (step) => setDemo({ ...demo, step }),
     tapStop: onStopTapped,
+    // Puts the player next to a stop, in range.
+    place: (id) => placePlayer(standAt(LOCATIONS.find((l) => l.id === id))),
   };
 }
 

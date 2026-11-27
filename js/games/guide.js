@@ -3,7 +3,9 @@
 // to do. The player then does it for real and the game just carries on, so the first round is
 // the tutorial. Nothing is told up front.
 //
-// guide(host, steps, { id, onDone }) -> cancel()
+// guide(host, steps, { onDone, buddy, voice }) -> cancel()
+// buddy: image URL of a Buddy who says the tips (the demo's map tutorial); voice: its read-aloud
+// voice key (data-voice on the bubble, see js/tts.js). Without them it looks as in the games.
 // A step: {
 //   target: CSS selector inside host, or a function returning an element,
 //   at: optional [fx, fy] spot inside the target (fractions), default the centre,
@@ -12,6 +14,8 @@
 //   hand: 'tap' (default) | 'swipe' | false,
 //   wait: 'tap' (default: the player taps the target) | 'ok' (an Oké button) | () => boolean,
 //   pad: extra room around the spotlight in px,
+//   free: true for a step without a target: nothing is dimmed, the map stays free to use and the
+//         bubble sits low on the screen (e.g. "turn the map"); needs wait: 'ok' or a function,
 // }
 // Only the spotlighted element can be tapped while a step waits for a tap.
 // It runs in the practice round that every minigame starts with (stop.js), never in the real game.
@@ -19,7 +23,7 @@
 const HAND =
   '<svg viewBox="-14 -2 34 42" aria-hidden="true"><path d="M-3.5 1 a3.5 3.5 0 0 1 7 0 V12 h2 a3 3 0 0 1 3 3 v1 a3 3 0 0 1 3 3 v1 a3 3 0 0 1 3 3 V30 a8 8 0 0 1 -8 8 h-6 a8 8 0 0 1 -7 -4 l-6 -10 a3 3 0 0 1 5 -3 l3.5 4 Z"/></svg>';
 
-export function guide(host, steps, { onDone = () => {} } = {}) {
+export function guide(host, steps, { onDone = () => {}, buddy = null, voice = null } = {}) {
   const layer = document.createElement('div');
   layer.className = 'guide';
   layer.innerHTML = `
@@ -27,7 +31,7 @@ export function guide(host, steps, { onDone = () => {} } = {}) {
     <div class="guide__block" data-b="b"></div><div class="guide__block" data-b="l"></div>
     <div class="guide__spot"></div>
     <div class="guide__hand">${HAND}<i class="guide__ripple"></i></div>
-    <div class="guide__bubble" role="status"><p class="guide__text"></p><div class="guide__row"><span class="guide__count"></span><button class="btn btn--action guide__ok" type="button">Oké</button></div></div>`;
+    <div class="guide__bubble${buddy ? ' guide__bubble--buddy' : ''}" role="status"${voice ? ` data-voice="${voice}"` : ''}>${buddy ? `<img class="guide__buddy" src="${buddy}" alt="">` : ''}<p class="guide__text"></p><div class="guide__row"><span class="guide__count"></span><button class="btn btn--action guide__ok" type="button">Oké</button></div></div>`;
   document.body.append(layer);
   const spot = layer.querySelector('.guide__spot');
   const handEl = layer.querySelector('.guide__hand');
@@ -42,11 +46,23 @@ export function guide(host, steps, { onDone = () => {} } = {}) {
   let ended = false;
   let onTap = null;
 
-  const find = (step) => (typeof step.target === 'function' ? step.target() : host.querySelector(step.target));
+  const find = (step) => {
+    if (step.free) return host;
+    return typeof step.target === 'function' ? step.target() : host.querySelector(step.target);
+  };
 
   function place() {
     if (ended) return;
     const step = steps[index];
+    if (step?.free) {
+      // Nothing dimmed, no spotlight: the bubble sits low, above the GO button.
+      for (const b of Object.values(blocks)) Object.assign(b.style, { width: '0px', height: '0px' });
+      bubble.style.top = '';
+      bubble.style.bottom = 'calc(env(safe-area-inset-bottom, 0px) + 116px)';
+      bubble.classList.remove('is-below');
+      frame = requestAnimationFrame(place);
+      return;
+    }
     if (target && !target.isConnected) target = find(step) ?? target;
     if (target?.isConnected) {
       let r = target.getBoundingClientRect();
@@ -102,7 +118,8 @@ export function guide(host, steps, { onDone = () => {} } = {}) {
     layer.querySelector('.guide__count').textContent = `${index + 1}/${steps.length}`;
     okBtn.hidden = wait !== 'ok';
     layer.dataset.wait = typeof wait === 'function' ? 'watch' : wait;
-    handEl.dataset.move = step.hand === false ? 'none' : step.hand ?? (wait === 'ok' ? 'none' : 'tap');
+    layer.classList.toggle('guide--free', Boolean(step.free));
+    handEl.dataset.move = step.free || step.hand === false ? 'none' : step.hand ?? (wait === 'ok' ? 'none' : 'tap');
     // Restart the bubble and hand animations for the new step.
     bubble.classList.remove('is-in');
     void bubble.offsetWidth;

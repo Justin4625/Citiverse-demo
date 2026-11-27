@@ -2610,3 +2610,24 @@ body:has(.route:not([hidden])) .status { top: calc(var(--top) + 150px); }
 .is-wobble { animation: locked-wobble 0.3s ease-in-out; }
 @keyframes locked-wobble { 0%, 100% { translate: 0; } 25% { translate: -5px; } 75% { translate: 5px; } }
 @media (prefers-reduced-motion: reduce) { .is-wobble { animation: none; } }
+
+/* Demo tutorial: a Buddy says the tip, standing at the left of the bubble (js/games/guide.js). */
+.guide--free .guide__spot { display: none; }
+.guide__bubble--buddy { display: grid; grid-template-columns: 64px 1fr; column-gap: 12px; align-items: center; padding-left: 12px; }
+.guide__bubble--buddy .guide__text,
+.guide__bubble--buddy .guide__row { grid-column: 2; }
+.guide__bubble--buddy { position: fixed; }
+.guide__bubble--buddy > .tts { position: absolute; top: 10px; right: 10px; margin: 0; }
+.guide__bubble--buddy .guide__text { padding-right: 40px; }
+.guide__buddy {
+  grid-column: 1;
+  grid-row: 1 / span 3;
+  align-self: end;
+  width: 64px;
+  margin: -34px 0 -6px;
+  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.25));
+  animation: guide-buddy-talk 1.4s ease-in-out infinite;
+  transform-origin: 50% 100%;
+}
+@keyframes guide-buddy-talk { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg) translateY(-2px); } }
+@media (prefers-reduced-motion: reduce) { .guide__buddy { animation: none; } }
