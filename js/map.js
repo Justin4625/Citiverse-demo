@@ -555,6 +555,51 @@ export function createGameMap(container, locations, radiusM) {
     requestAnimationFrame(step);
   }
 
+  // Walks the player along a polyline ([lng, lat] points) at one even speed in `ms`; the Twinny
+  // plays its walk cycle, turned along each leg, and the camera follows. Cancels a running walk.
+  function walkAlong(coords, ms) {
+    const id = ++walk;
+    const points = coords.map(([lng, lat]) => ({ lng, lat }));
+    const lengths = [0];
+    for (let i = 1; i < points.length; i++) lengths.push(lengths[i - 1] + distanceM(points[i - 1], points[i]));
+    const total = lengths.at(-1) || 1;
+    let leg = -1;
+    return new Promise((resolve) => {
+      const t0 = performance.now();
+      const step = (now) => {
+        if (id !== walk) return resolve();
+        const t = Math.min((now - t0) / ms, 1);
+        const along = t * total;
+        let i = 1;
+        while (i < points.length - 1 && lengths[i] < along) i++;
+        const a = points[i - 1];
+        const b = points[i];
+        const f = Math.min(1, (along - lengths[i - 1]) / ((lengths[i] - lengths[i - 1]) || 1));
+        const here = { lat: a.lat + (b.lat - a.lat) * f, lng: a.lng + (b.lng - a.lng) * f };
+        if (i !== leg) {
+          leg = i;
+          const pa = map.project([a.lng, a.lat]);
+          const pb = map.project([b.lng, b.lat]);
+          setPlayerWalking(playerEl, true, Math.atan2(pb.x - pa.x, pb.y - pa.y));
+          showNearbyStops(here);
+        }
+        playerMarker.setLngLat([here.lng, here.lat]);
+        followTo([here.lng, here.lat]);
+        if (loaded) updateReach(here);
+        if (t < 1) return requestAnimationFrame(step);
+        setPlayerWalking(playerEl, false);
+        showNearbyStops(here);
+        resolve();
+      };
+      requestAnimationFrame(step);
+    });
+  }
+
+  const viewCallbacks = [];
+  const view = () => ({ bearing: map.getBearing(), zoom: map.getZoom() });
+  map.on('rotate', () => viewCallbacks.forEach((cb) => cb(view())));
+  map.on('zoom', () => viewCallbacks.forEach((cb) => cb(view())));
+
   return {
     setPlayer(pos, { follow: keepOnPlayer = true } = {}) {
       const lngLat = [pos.lng, pos.lat];
@@ -623,6 +668,19 @@ export function createGameMap(container, locations, radiusM) {
       const loc = locations.find((l) => l.id === id);
       if (!loc) return null;
       return stops3d?.screenPoint(id) ?? map.project([loc.lng, loc.lat]);
+    },
+
+    // For the demo: the camera's turn and zoom, a callback on every change, and a scripted walk.
+    view,
+    onView(cb) {
+      viewCallbacks.push(cb);
+    },
+    walkAlong,
+    // Where the player marker is now ({ lat, lng }), or null before it is placed.
+    player() {
+      if (!playerMarker) return null;
+      const { lat, lng } = playerMarker.getLngLat();
+      return { lat, lng };
     },
 
     // Tapping the edge pointer: cb(stopId).

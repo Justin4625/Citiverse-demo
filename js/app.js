@@ -362,6 +362,9 @@ document.getElementById('splashStart').addEventListener('click', () => {
 // Until the demo flow places you, you stand at Centraal.
 placePlayer({ lat: LOCATIONS[0].lat - 0.00025, lng: LOCATIONS[0].lng, accuracy: 5 });
 
+// Test handle for tests/e2e (only with ?e2e in the URL).
+if (new URLSearchParams(location.search).has('e2e')) window.__demo = { map: gameMap };
+
 renderCredits(els.credits, LOCATIONS);
 requestPersistence();
 initTts();
