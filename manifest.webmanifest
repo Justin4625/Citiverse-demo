@@ -1,0 +1,9 @@
+{
+  "name": "Citiverse GO Rotterdam",
+  "short_name": "Citiverse GO",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#254997",
+  "theme_color": "#16295c",
+  "icons": [{ "src": "img/dcr/logo.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }]
+}

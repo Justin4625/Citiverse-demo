@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#16295c">
+  <title>Citiverse GO Rotterdam</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="img/dcr/logo.png" type="image/png">
+  <link rel="apple-touch-icon" href="img/dcr/logo.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto+Slab:wght@500..900&family=Ubuntu:wght@400;500;700&display=swap">
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+  <link rel="stylesheet" href="styles.css">
+  <!-- The map's index starts loading before any script has run (js/mapData.js loadIndex). -->
+  <script>window.citiverseIndex = fetch('data/index.json').then((r) => (r.ok ? r.json() : Promise.reject(r.status)));</script>
+  <!-- All game modules at once, instead of one after the other as each import is found. -->
+  <link rel="modulepreload" href="js/app.js">
+  <link rel="modulepreload" href="js/locations.js">
+  <link rel="modulepreload" href="js/storage.js">
+  <link rel="modulepreload" href="js/geo.js">
+  <link rel="modulepreload" href="js/map.js">
+  <link rel="modulepreload" href="js/mapStyle.js">
+  <link rel="modulepreload" href="js/mapData.js">
+  <link rel="modulepreload" href="js/markers.js">
+  <link rel="modulepreload" href="js/brand.js">
+  <link rel="modulepreload" href="js/stops.js">
+  <link rel="modulepreload" href="js/twinny.js">
+  <link rel="modulepreload" href="js/book.js">
+  <link rel="modulepreload" href="js/stop.js">
+  <link rel="modulepreload" href="js/ai.js">
+  <link rel="modulepreload" href="js/progress.js">
+  <link rel="modulepreload" href="js/games/index.js">
+  <link rel="modulepreload" href="js/games/watNodig.js">
+  <link rel="modulepreload" href="js/games/kit.js">
+  <link rel="modulepreload" href="js/games/guide.js">
+  <link rel="modulepreload" href="js/games/koopjesjacht.js">
+  <link rel="modulepreload" href="js/games/moderator.js">
+  <link rel="modulepreload" href="js/games/overDeBrug.js">
+  <link rel="modulepreload" href="js/games/kruisverhoor.js">
+  <link rel="modulepreload" href="js/games/overtuigDeStad.js">
+  <link rel="modulepreload" href="js/games/ontsnapUitDeApp.js">
+  <link rel="modulepreload" href="js/games/nepOfEcht.js">
+  <link rel="modulepreload" href="js/games/nepOfEchtContent.js">
+  <link rel="modulepreload" href="js/games/pitchInDeRaad.js">
+  <link rel="modulepreload" href="js/games/algoritme.js">
+  <link rel="modulepreload" href="js/ui.js">
+  <link rel="modulepreload" href="js/progressView.js">
+  <link rel="modulepreload" href="js/route.js">
+</head>
+<body>
+  <div id="map"></div>
+  <!-- Haze over the far part of the map (styles.css .haze). -->
+  <div class="haze" aria-hidden="true"></div>
+  <div class="grade" aria-hidden="true"></div>
+
+  <!-- The map screen keeps its chrome in the corners, like Pokémon GO: the logo with your level
+       top left (opens your progress), settings top right, the stamp book (with what is nearby)
+       bottom middle. Messages show up only when they matter. -->
+  <button id="levelChip" class="logo">
+    <img src="img/dcr/logo.png" alt="">
+    <b id="levelNum" class="logo__level">1</b>
+    <span class="sr-only"><span id="levelName">Nieuwkomer</span><i id="levelBar"></i></span>
+  </button>
+  <p id="status" class="status" role="status" hidden></p>
+
+  <div class="tools">
+    <button id="toolsToggle" class="tools__btn" aria-label="Instellingen" aria-expanded="false" aria-controls="toolsMenu">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
+    </button>
+    <div id="toolsMenu" class="tools__menu" hidden>
+      <button id="testToggle" class="tools__item" role="switch" aria-checked="false">
+        <span>Testmodus<small>Tik op de kaart om te lopen</small></span>
+        <i class="tools__switch" aria-hidden="true"></i>
+      </button>
+      <button id="reset" class="tools__item tools__item--danger">Stempels wissen</button>
+      <details class="tools__credits">
+        <summary class="tools__item">Bronnen</summary>
+        <p>Kaart: <a href="https://www.3drotterdam.nl/" target="_blank" rel="noopener">3D Rotterdam</a> © Gemeente Rotterdam (CC BY 4.0)</p>
+        <p>Stemmen: <a href="https://elevenlabs.io/" target="_blank" rel="noopener">ElevenLabs</a> (gratis plan)</p>
+        <p>Foto's van Wikimedia Commons, bijgesneden en verkleind:</p>
+        <ul id="credits"></ul>
+      </details>
+    </div>
+  </div>
+
+  <div id="route" class="route" role="status" hidden></div>
+
+  <button id="bookToggle" class="go-btn" aria-label="Stempelboek">
+    <img src="img/dcr/stamp-dcr.png" alt="">
+  </button>
+
+
+
+  <section id="sheet" class="sheet" hidden>
+    <div class="sheet__grip" aria-hidden="true"></div>
+    <div class="sheet__head">
+      <div>
+        <h2>Stempelboek</h2>
+        <p id="sheetCount" class="sheet__count"></p>
+      </div>
+      <button id="sheetClose" class="sheet__close" aria-label="Sluiten">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <ol id="stampRow" class="stamp-row" aria-hidden="true"></ol>
+    <div id="book"></div>
+  </section>
+
+  <section id="progressSheet" class="sheet" hidden>
+    <div class="sheet__grip" aria-hidden="true"></div>
+    <div class="sheet__head">
+      <div>
+        <h2>Voortgang</h2>
+        <p class="sheet__count">XP, badges en thema's</p>
+      </div>
+      <button id="progressClose" class="sheet__close" aria-label="Sluiten">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <div id="progressBody"></div>
+  </section>
+
+  <section id="stopPanel" class="stop-panel" hidden></section>
+  <div id="toast" class="toast" hidden></div>
+
+  <section id="splash" class="splash">
+    <img class="splash__logo" src="img/dcr/logo.png" alt="Citiverse GO">
+    <h1>Ontdek Rotterdam</h1>
+    <p data-tts="Ontdek Rotterdam. Ga op pad door de stad. Op bekende plekken zit een Buddy met een digitaal probleem. Help ze en verzamel alle stempels.">Ga op pad door de stad. Op bekende plekken zit een Buddy met een digitaal probleem. Help ze en verzamel alle stempels.</p>
+    <div id="splashBuddies" class="splash__buddies" aria-hidden="true"></div>
+    <button id="splashStart" class="btn btn--action splash__start">Start</button>
+    <small>Digital Child Rights · Minor DA Groep D</small>
+  </section>
+
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

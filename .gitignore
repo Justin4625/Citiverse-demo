@@ -1,0 +1,6 @@
+.DS_Store
+tools/.cache/
+.venv/
+__pycache__/
+.superpowers/
+tests/e2e/shots/
