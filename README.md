@@ -1,12 +1,14 @@
-# Citiverse
+# Citiverse demo
 
-Location-based stamp rally in Rotterdam (Minor DA, Groep D). Walk to a real place and collect a digital stamp there.
+A short, guided demo of [Citiverse](https://github.com/Justin4625/Citiverse), the Rotterdam stamp rally (Minor DA, Groep D). You play two stops on your own phone: no GPS, no walking, no AI model needed. A Buddy guides you through the map, a minigame, your profile, the stamp book and a route.
 
-Plain HTML/CSS/JS (ES modules), no build step. Map: MapLibre GL, drawn in the game's own colours (`js/mapStyle.js`) from small files in `data/`. They are baked from [3D Rotterdam](https://www.3drotterdam.nl/) © Gemeente Rotterdam (CC BY 4.0, via the Open Urban Platform catalogue) by `tools/bake_map.py`: the BGT 3D ground becomes flat surfaces with a kind (road, cycle path, pavement, green, water), the LoD1 buildings become outlines with a height. The city is cut into grid cells of about 380 x 610 m (`data/map/<x>/<y>.json`); the app loads only the cells around the player (`js/mapData.js`) and shows a coarse overview (`data/overview.geojson`) when zoomed out. The live 3D Tiles are too heavy for a phone (3 MB per ground tile); run the script again when the area or the source data changes.
+- Live: https://justin4625.github.io/Citiverse-demo/
+- Full game: https://justin4625.github.io/Citiverse/
+- Run locally: `python3 -m http.server 8100` → http://localhost:8100/
+- Tests: `node --test tests/` (pure modules) and `node tests/e2e/<name>.mjs` (headless Chrome, with the local server running).
+- Design and plan: `docs/superpowers/specs/2026-11-27-demo-design.md`, `docs/superpowers/plans/2026-11-27-demo.md`.
 
-- Live: https://justin4625.github.io/Citiverse/
-- Test mode: tap **Test** (or add `?debug`) to turn GPS off; tap the map to walk, tap a far stop to teleport, **Reset** clears all stamps.
-- Run locally: `python3 -m http.server 8000` → http://localhost:8000/?debug
+Started from the game at commit 855866f. The map, Buddies, minigames and voices are the game's; GPS, test mode, the AI chat and replaying a game are left out.
 
 ## Stops, characters and minigames
 

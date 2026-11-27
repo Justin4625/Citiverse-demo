@@ -4,7 +4,7 @@
 // Playing on site counts in full, playing from a distance counts half. Replaying a stop only
 // adds the difference with your best result there, so grinding the same game doesn't pay.
 
-const KEY = 'citiverse.progress.v1';
+const KEY = 'citiverse-demo.progress.v1';
 
 export const LEVELS = [
   { name: 'Nieuwkomer', xp: 0 },

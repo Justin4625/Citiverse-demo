@@ -1,17 +1,13 @@
-// The panel that opens at a stop: meet the character, ask them questions, play the minigame,
-// see your XP and hear the secret. On site, "Stempel pakken" then closes the panel and hands
+// The panel that opens at a stop: meet the character, play the minigame, see your XP and hear
+// the secret (the demo has no AI chat). On site, "Stempel pakken" then closes the panel and hands
 // back to the map's own stamp celebration. From a distance you get half XP and no stamp.
 
 import { STOPS } from './stops.js';
 import { photoUrl } from './locations.js';
-import { chat, isAvailable, stripPersonal } from './ai.js';
-import { recordQuestion } from './progress.js';
 import { GAMES } from './games/index.js';
 import { escapeHtml } from './games/kit.js';
 import { buddyUrl, iconUrl, stampUrl, themeVars } from './brand.js';
 import { show, hide } from './ui.js';
-
-const MAX_HISTORY = 8;
 
 export function hasStop(id) {
   return Boolean(STOPS[id]);
@@ -21,30 +17,14 @@ export function characterOf(id) {
   return STOPS[id]?.character ?? null;
 }
 
-function systemPrompt(loc, stop) {
-  const { name, role } = stop.character;
-  return [
-    `Je bent ${name}, een Citiverse Buddy van Digital Child Rights en ${role} bij ${loc.name} in Rotterdam. Je speelt een personage in een stempeltocht voor kinderen van 11 tot 15 jaar over digitale rechten. Jouw thema is ${stop.theme}.`,
-    'Regels:',
-    '- Praat Nederlands zoals tegen een kind van 11 tot 15 jaar: kort, makkelijke woorden, taalniveau A2. Geen moeilijke woorden, geen "Goede vraag!" of "Gefeliciteerd!". Antwoord in maximaal twee korte zinnen.',
-    '- Gebruik alleen de feiten hieronder. Weet je iets niet, zeg dan eerlijk dat je het niet weet. Verzin nooit cijfers, namen of regels.',
-    '- Vraag nooit naar persoonlijke gegevens zoals naam, adres, school, telefoonnummer of wachtwoord. Deelt de jongere die toch, zeg dan dat dat online niet slim is.',
-    '- Blijf in je rol. Gaat een vraag niet over jouw plek of jouw thema, verwijs dan vriendelijk terug naar je plek.',
-    `- Het digitale probleem waar je mee zit: ${stop.problem}`,
-    'Feiten:',
-    ...stop.facts.map((f) => `- ${f}`),
-  ].join('\n');
-}
-
 const CLOSE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
 
 // onCollect(loc): save the stamp. onPlayed(loc, result, { onSite, gameId }): record XP, returns
 // the outcome from progress.recordGame. getDifficulty(): 0..4 from the player's level.
-// onAchievements(list): show achievements unlocked outside a game (e.g. by asking questions).
-export function createStopPanel(root, { onCollect, onPlayed, getDifficulty, onAchievements, onRoute = () => {}, onClose = () => {} }) {
+// replay: offer "Nog een keer spelen" after a game (the demo has none).
+export function createStopPanel(root, { onCollect, onPlayed, getDifficulty, onRoute = () => {}, onClose = () => {}, replay = false }) {
   let loc = null;
   let stop = null;
-  let history = [];
   let cleanupGame = null;
   let collected = false;
   let onSite = true;
@@ -117,17 +97,12 @@ export function createStopPanel(root, { onCollect, onPlayed, getDifficulty, onAc
           : `<button class="btn btn--action btn--play" data-go="route">
               Route naar ${escapeHtml(loc.name)}<small>Spelen kan alleen op de plek zelf</small>
             </button>`}
-        <button class="btn-link" data-go="chat" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>Stel ${stop.character.name} een vraag</button>
       </div>`,
       { hero: true },
     );
     // The minigame is only played at the place itself; from afar you get the way there.
     body.querySelector('[data-go="help"]')?.addEventListener('click', game ? showGame : showCard);
     body.querySelector('[data-go="route"]')?.addEventListener('click', () => onRoute(loc));
-    // The chat only shows when the AI model is reachable (it runs on a laptop, not on a phone).
-    const chatBtn = body.querySelector('[data-go="chat"]');
-    chatBtn.addEventListener('click', showChat);
-    isAvailable().then((ok) => { chatBtn.hidden = !ok; });
   }
 
   function showCard() {
@@ -221,84 +196,14 @@ export function createStopPanel(root, { onCollect, onPlayed, getDifficulty, onAc
         ${onSite && !collected
           ? '<button class="btn btn--action" data-go="collect">Stempel pakken</button>'
           : '<button class="btn btn--action" data-close>Terug naar de kaart</button>'}
-        <button class="btn" data-go="again">Nog een keer spelen</button>
+        ${replay ? '<button class="btn" data-go="again">Nog een keer spelen</button>' : ''}
       </div>`, { locked: onSite && !collected });
     body.querySelector('[data-go="collect"]')?.addEventListener('click', () => {
       const target = loc;
       close();
       onCollect(target);
     });
-    body.querySelector('[data-go="again"]').addEventListener('click', GAMES[stop.game] ? showGame : showIntro);
-  }
-
-  async function showChat() {
-    const name = stop.character.name;
-    const body = shell(`
-      <div class="chat" aria-live="polite"></div>
-      <div class="chat__chips">
-        <button class="chat__chip">Wat doe jij hier?</button>
-        <button class="chat__chip">Vertel iets over deze plek</button>
-        <button class="chat__chip">Wat heeft dit met ${escapeHtml(stop.theme)} te maken?</button>
-      </div>
-      <form class="chat__form">
-        <input id="chatInput" class="chat__input" maxlength="200" placeholder="Typ je vraag aan ${name}…" autocomplete="off">
-        <button class="btn btn--action" type="submit">Stuur</button>
-      </form>
-      <p class="chat__note">Zet hier geen naam, adres of telefoonnummer in. ${name} is een AI die op deze computer draait.</p>
-      <div class="stop-panel__actions"><button class="btn" data-go="back">Terug</button></div>`);
-    const log = body.querySelector('.chat');
-    const input = body.querySelector('.chat__input');
-    const form = body.querySelector('.chat__form');
-    body.querySelector('[data-go="back"]').addEventListener('click', showIntro);
-
-    const add = (who, text) => {
-      const p = document.createElement('p');
-      p.className = `chat__msg chat__msg--${who}`;
-      p.textContent = text;
-      log.append(p);
-      log.scrollTop = log.scrollHeight;
-      return p;
-    };
-
-    for (const m of history) add(m.role === 'user' ? 'me' : 'them', m.content);
-    if (!history.length) add('them', `Vraag maar wat je wilt weten over ${loc.name}.`);
-
-    if (!(await isAvailable())) {
-      add('them', `${name} kan nu niet praten, want de AI staat uit. Speel de minigame, of probeer het later nog eens.`);
-      form.querySelector('button').disabled = true;
-      input.disabled = true;
-      body.querySelectorAll('.chat__chip').forEach((c) => (c.disabled = true));
-      return;
-    }
-
-    async function ask(raw) {
-      const { text, removed } = stripPersonal(raw.trim());
-      if (!text) return;
-      add('me', text);
-      if (removed) add('note', 'Er stonden persoonlijke gegevens in je vraag. Die hebben we eruit gehaald.');
-      history.push({ role: 'user', content: text });
-      const pending = add('them', '…');
-      input.disabled = true;
-      const reply = await chat([{ role: 'system', content: systemPrompt(loc, stop) }, ...history.slice(-MAX_HISTORY)]);
-      pending.textContent = reply ?? 'Dat ging even mis. Probeer het nog een keer.';
-      if (reply) {
-        history.push({ role: 'assistant', content: reply });
-        const unlocked = recordQuestion();
-        if (unlocked.length) onAchievements(unlocked);
-      } else {
-        history.pop();
-      }
-      input.disabled = false;
-      input.focus();
-    }
-
-    form.addEventListener('submit', (e) => {
-      e.preventDefault();
-      const value = input.value;
-      input.value = '';
-      ask(value);
-    });
-    body.querySelectorAll('.chat__chip').forEach((chip) => chip.addEventListener('click', () => ask(chip.textContent)));
+    body.querySelector('[data-go="again"]')?.addEventListener('click', GAMES[stop.game] ? showGame : showIntro);
   }
 
   function open(location, { isCollected, isOnSite }) {
@@ -308,7 +213,6 @@ export function createStopPanel(root, { onCollect, onPlayed, getDifficulty, onAc
     stop = STOPS[loc.id];
     collected = isCollected;
     onSite = isOnSite;
-    history = [];
     showIntro();
   }
 

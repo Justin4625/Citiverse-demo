@@ -1,19 +1,18 @@
 import { LOCATIONS, RADIUS_M, photoUrl } from './locations.js';
-import { loadStamps, saveStamp, clearStamps, requestPersistence } from './storage.js';
-import { distanceM, isInRange, watchPosition } from './geo.js';
+import { loadStamps, saveStamp, requestPersistence } from './storage.js';
+import { distanceM, isInRange } from './geo.js';
 import { createGameMap } from './map.js';
 import { renderBook, renderCredits, renderStampRow } from './book.js';
-import { THEMES, buddyUrl, stampUrl, themeOf, themeVars } from './brand.js';
+import { THEMES, stampUrl, themeOf, themeVars } from './brand.js';
 import { twinnySvg } from './twinny.js';
 import { createStopPanel, hasStop, characterOf } from './stop.js';
-import { loadProgress, clearProgress, recordGame, recordStamps, levelFor } from './progress.js';
+import { loadProgress, recordGame, recordStamps, levelFor } from './progress.js';
 import { renderProgress } from './progressView.js';
 import { fetchRoute, progressOn } from './route.js';
 import { show, hide, setOrigin } from './ui.js';
 import { initTts } from './tts.js';
 
-// Test mode: GPS off, tap the map to move the player, plus a reset button. ?debug starts in it.
-const TEST_STATUS = 'Tik op de kaart om te lopen';
+// The demo has no GPS: the player is placed (and later walked) by the demo itself.
 
 const els = {
   sheetCount: document.getElementById('sheetCount'),
@@ -24,8 +23,6 @@ const els = {
   bookToggle: document.getElementById('bookToggle'),
   sheetClose: document.getElementById('sheetClose'),
   toast: document.getElementById('toast'),
-  testToggle: document.getElementById('testToggle'),
-  reset: document.getElementById('reset'),
   toolsToggle: document.getElementById('toolsToggle'),
   toolsMenu: document.getElementById('toolsMenu'),
   stopPanel: document.getElementById('stopPanel'),
@@ -42,10 +39,6 @@ const els = {
 
 let stamps = loadStamps();
 let position = null;
-let testMode = false;
-let stopWatch = null;
-// Where the player last stood, so leaving and re-entering test mode doesn't lose it.
-let lastPosition = null;
 
 const gameMap = createGameMap('map', LOCATIONS, RADIUS_M);
 // Stops with a character open a panel first; the stamp comes after helping them.
@@ -58,8 +51,7 @@ const stopPanel = createStopPanel(els.stopPanel, {
     renderLevel();
     return outcome;
   },
-  getDifficulty: () => levelFor(loadProgress().xp).index,
-  onAchievements: () => renderLevel(),
+  getDifficulty: () => 0,
   // Away from a stop its panel offers the walking route instead of the minigame.
   onRoute: (loc) => {
     stopPanel.close();
@@ -181,44 +173,15 @@ function collect(loc, { onSite = true } = {}) {
   stamps = saveStamp(loc.id);
   navigator.vibrate?.([80, 40, 160]);
   showToast(loc, recordStamps(stamps, LOCATIONS.length));
-  if (LOCATIONS.every((l) => stamps[l.id])) setTimeout(showFinale, 3200);
   render();
   renderLevel();
 }
 
-// The baked map only covers Rotterdam (map.js MAP_BOUNDS). Away from it, or when the phone
-// gives no location at all (no permission, or a plain http:// address on a local network),
-// the game starts in test mode at Centraal, so it can always be played.
-const PLAY_AREA = { west: 4.38, south: 51.86, east: 4.6, north: 51.975 };
-const inPlayArea = ({ lat, lng }) => lng > PLAY_AREA.west && lng < PLAY_AREA.east && lat > PLAY_AREA.south && lat < PLAY_AREA.north;
-function playFromCentraal(why) {
-  position = null;
-  lastPosition = null;
-  setTestMode(true);
-  showStatus(`${why} Testmodus staat aan, je start bij Centraal.`, { ms: 6000 });
-}
-
-function onFix(fix) {
-  if (!testMode && !inPlayArea(fix)) {
-    playFromCentraal('Je bent niet in Rotterdam.');
-    return;
-  }
+// Puts the player at `fix` ({ lat, lng, accuracy }); the map walks it there when it is close.
+function placePlayer(fix) {
   position = fix;
   gameMap.setPlayer(fix);
-  // Found you: the searching message can go.
-  if (!testMode && !els.status.hidden) hideStatus();
   render();
-}
-
-function onGeoError(err) {
-  if (!testMode && !position) {
-    playFromCentraal(err.code === 1 ? 'De app mag je locatie niet zien.' : 'Je locatie is niet gevonden.');
-    return;
-  }
-  showStatus(
-    err.code === 1 ? 'De app mag je locatie niet zien. Zet dat aan om te kunnen spelen.' : `Je locatie is niet gevonden (${err.message}).`,
-    { stay: true },
-  );
 }
 
 // Collecting a stamp is the big moment: the stamp slams onto the photo with a burst of confetti in
@@ -279,30 +242,6 @@ function flyStampToBook(stamp) {
   };
 }
 
-function setTestMode(on) {
-  testMode = on;
-  els.testToggle.setAttribute('aria-checked', String(on));
-  els.toolsToggle.parentElement.classList.toggle('tools--on', on);
-  if (on) {
-    stopWatch?.();
-    stopWatch = null;
-    // Keep the player where it is; with no position yet, the first map tap places it.
-    // The camera follows the player, so without a position there is nothing to tap: start at Centraal.
-    position ??= lastPosition;
-    if (!position) {
-      const start = LOCATIONS[0];
-      onFix({ lat: start.lat - 0.0006, lng: start.lng, accuracy: 5 });
-    }
-    showStatus(TEST_STATUS);
-  } else {
-    lastPosition = position;
-    position = null;
-    showStatus('Locatie zoeken…', { stay: true });
-    stopWatch = watchPosition(onFix, onGeoError);
-  }
-  render();
-}
-
 // Numbers the items in a menu (--k), so they can come in one after another.
 const stagger = (items) => [...items].forEach((el, i) => el.style.setProperty('--k', Math.min(i, 12)));
 
@@ -349,16 +288,10 @@ function enterStop(loc) {
   stopPanel.open(loc, { isCollected: Boolean(stamps[loc.id]), isOnSite: Boolean(isNear(loc)) });
 }
 
-const teleportTo = (loc) => onFix({ lat: loc.lat - 0.00025, lng: loc.lng, accuracy: 5 });
 // Tapping a stop on the map: the camera dives at the stop, then its screen grows out of it.
 let diving = false;
 function onStopTapped(id) {
   const loc = LOCATIONS.find((l) => l.id === id);
-  // In test mode, tapping a far-away stop teleports you there.
-  if (testMode && !isNear(loc)) {
-    teleportTo(loc);
-    return;
-  }
   if (diving || !hasStop(loc.id)) {
     enterStop(loc);
     return;
@@ -414,23 +347,6 @@ els.toolsToggle.addEventListener('click', () => toggleTools(!isOpen(els.toolsMen
 document.addEventListener('pointerdown', (e) => {
   if (!els.toolsMenu.hidden && !e.target.closest('.tools')) toggleTools(false);
 });
-els.testToggle.addEventListener('click', () => {
-  setTestMode(!testMode);
-  toggleTools(false);
-});
-gameMap.onMapTap((pos) => {
-  if (testMode) onFix({ ...pos, accuracy: 5 });
-});
-
-els.reset.addEventListener('click', () => {
-  stamps = clearStamps();
-  clearProgress();
-  render();
-  renderLevel();
-  toggleTools(false);
-  showStatus('Stempels gewist');
-});
-
 // Start screen: the Citiverse GO logo and all ten buddies with your own Twinny in the middle,
 // gone after one tap.
 const splash = document.getElementById('splash');
@@ -441,71 +357,10 @@ document.getElementById('splashStart').addEventListener('click', () => {
   splash.classList.add('splash--out');
   // A timer, not animationend: with reduced motion the fade-out never runs.
   setTimeout(() => (splash.hidden = true), 450);
-  setTimeout(showCoach, 1400);
 });
 
-// ---------- First time on the map ----------
-// One short tip from a Buddy, once per device: how you find and play a stop.
-const COACH_KEY = 'stamprally.coach.v1';
-function showCoach() {
-  try {
-    if (localStorage.getItem(COACH_KEY)) return;
-  } catch {
-    return;
-  }
-  const coach = document.createElement('section');
-  coach.className = 'coach';
-  coach.setAttribute('role', 'dialog');
-  coach.setAttribute('aria-label', 'Zo speel je');
-  coach.setAttribute('style', themeVars('erasmusbrug'));
-  coach.innerHTML = `
-    <img class="coach__buddy" src="${buddyUrl('erasmusbrug')}" alt="">
-    <div class="coach__text">
-      <strong>Zo speel je</strong>
-      <p>Loop naar een plek met een Buddy. Ben je dichtbij, tik dan op de stop.</p>
-      <p>Zie je geen stop? De Buddy aan de rand van je scherm wijst de weg. Tik erop voor een route.</p>
-    </div>
-    <button class="btn btn--action coach__ok">Oké, ik ga!</button>`;
-  document.body.append(coach);
-  coach.querySelector('.coach__ok').addEventListener('click', () => {
-    try {
-      localStorage.setItem(COACH_KEY, '1');
-    } catch {}
-    hide(coach, { then: () => coach.remove() });
-  });
-}
-
-// ---------- All ten stamps ----------
-// The end of the rally: your Twinny in every colour, all ten stamps landing one by one.
-function showFinale() {
-  const finale = document.createElement('section');
-  finale.className = 'finale';
-  finale.setAttribute('role', 'dialog');
-  finale.setAttribute('aria-label', 'Alle stempels verzameld');
-  finale.innerHTML = `
-    <div class="finale__card">
-      <div class="finale__twinny">${twinnySvg(collectedThemes())}</div>
-      <h2>Heel Rotterdam!</h2>
-      <p>Je hebt alle tien Buddies geholpen. Elke stempel staat in je boek.</p>
-      <ol class="finale__stamps" aria-hidden="true">
-        ${LOCATIONS.map((loc, i) => `<li style="--i:${i}"><img src="${stampUrl(loc.id)}" alt=""></li>`).join('')}
-      </ol>
-      <button class="btn btn--action" data-finale="book">Bekijk je stempelboek</button>
-      <button class="btn btn--quiet" data-finale="map">Terug naar de kaart</button>
-    </div>`;
-  document.body.append(finale);
-  finale.addEventListener('click', (e) => {
-    const go = e.target.closest('[data-finale]');
-    if (!go) return;
-    hide(finale, { then: () => finale.remove() });
-    if (go.dataset.finale === 'book') toggleSheet(true);
-  });
-}
-
-const debug = new URLSearchParams(location.search).has('debug');
-setTestMode(debug);
-// For test scripts: collect a stamp without playing the minigame.
-if (debug) window.citiverse = { collect: (id) => collect(LOCATIONS.find((l) => l.id === id), { onSite: false }), finale: showFinale, tapStop: onStopTapped, where: () => position ?? lastPosition };
+// Until the demo flow places you, you stand at Centraal.
+placePlayer({ lat: LOCATIONS[0].lat - 0.00025, lng: LOCATIONS[0].lng, accuracy: 5 });
 
 renderCredits(els.credits, LOCATIONS);
 requestPersistence();

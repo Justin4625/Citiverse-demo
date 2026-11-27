@@ -1,5 +1,5 @@
 // Stamps live only on this device: { [locationId]: ISO timestamp }.
-const KEY = 'stamprally.stamps.v1';
+const KEY = 'citiverse-demo.stamps.v1';
 
 export function loadStamps() {
   try {
