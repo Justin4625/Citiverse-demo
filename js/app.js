@@ -11,6 +11,8 @@ import { renderProgress } from './progressView.js';
 import { fetchRoute, progressOn } from './route.js';
 import { show, hide, setOrigin } from './ui.js';
 import { initTts } from './tts.js';
+import { newDemo, load as loadDemo, save as saveDemo } from './demo/flow.js';
+import { applyLocks, canTapStop, installLockGuard } from './demo/locks.js';
 
 // The demo has no GPS: the player is placed (and later walked) by the demo itself.
 
@@ -38,6 +40,8 @@ const els = {
 };
 
 let stamps = loadStamps();
+// The demo's step, spawn and next stop (js/demo/flow.js); saved on every change.
+let demo = loadDemo(localStorage) ?? newDemo(LOCATIONS);
 let position = null;
 
 const gameMap = createGameMap('map', LOCATIONS, RADIUS_M);
@@ -58,6 +62,13 @@ const stopPanel = createStopPanel(els.stopPanel, {
     startRoute(loc);
   },
 });
+
+function setDemo(next) {
+  demo = next;
+  saveDemo(demo, localStorage);
+  locks();
+}
+const locks = () => applyLocks(demo, { levelChip: els.levelChip, bookToggle: els.bookToggle, book: els.book, gameMap });
 
 function renderLevel() {
   const p = loadProgress();
@@ -125,6 +136,7 @@ function render() {
 
 function renderBookList() {
   renderBook(els.book, LOCATIONS, stamps, { position, isNear, routeTo: route?.loc.id });
+  locks();
 }
 
 // ---------- Walking route to a stop ----------
@@ -292,6 +304,10 @@ function enterStop(loc) {
 let diving = false;
 function onStopTapped(id) {
   const loc = LOCATIONS.find((l) => l.id === id);
+  if (!canTapStop(demo, id)) {
+    showStatus('Deze stop speel je in de echte game.');
+    return;
+  }
   if (diving || !hasStop(loc.id)) {
     enterStop(loc);
     return;
@@ -363,7 +379,17 @@ document.getElementById('splashStart').addEventListener('click', () => {
 placePlayer({ lat: LOCATIONS[0].lat - 0.00025, lng: LOCATIONS[0].lng, accuracy: 5 });
 
 // Test handle for tests/e2e (only with ?e2e in the URL).
-if (new URLSearchParams(location.search).has('e2e')) window.__demo = { map: gameMap };
+if (new URLSearchParams(location.search).has('e2e')) {
+  window.__demo = {
+    map: gameMap,
+    state: () => demo,
+    setStep: (step) => setDemo({ ...demo, step }),
+    tapStop: onStopTapped,
+  };
+}
+
+installLockGuard(document);
+locks();
 
 renderCredits(els.credits, LOCATIONS);
 requestPersistence();

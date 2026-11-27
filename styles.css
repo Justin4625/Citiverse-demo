@@ -2604,3 +2604,9 @@ body:has(.route:not([hidden])) .status { top: calc(var(--top) + 150px); }
 .wn__head > .tts { top: 50%; right: 0; translate: 0 -50%; }
 @media (prefers-reduced-motion: reduce) { .tts.is-speaking { animation: none; } }
 .splash p > .tts { float: none; margin: 0 auto 10px; color: #fff; background: rgba(255, 255, 255, 0.2); box-shadow: none; }
+
+/* Demo: what is not unlocked yet is grey and wobbles when tapped (js/demo/locks.js). */
+[data-locked] { filter: grayscale(1); opacity: 0.45; }
+.is-wobble { animation: locked-wobble 0.3s ease-in-out; }
+@keyframes locked-wobble { 0%, 100% { translate: 0; } 25% { translate: -5px; } 75% { translate: 5px; } }
+@media (prefers-reduced-motion: reduce) { .is-wobble { animation: none; } }

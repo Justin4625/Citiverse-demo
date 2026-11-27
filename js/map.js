@@ -171,7 +171,9 @@ export function createGameMap(container, locations, radiusM) {
     const y = e.clientY - box.top - p.y;
     return { angle: (Math.atan2(y, x) * 180) / Math.PI, r: Math.hypot(x, y) };
   }
+  let gestures = true; // the demo turns turning and zooming off until its tutorial gets there
   canvas.addEventListener('pointerdown', (e) => {
+    if (!gestures) return;
     fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     spin = 0;
     if (fingers.size === 1) {
@@ -676,6 +678,12 @@ export function createGameMap(container, locations, radiusM) {
       viewCallbacks.push(cb);
     },
     walkAlong,
+    // Turning and zooming by hand on or off (the camera keeps following the player).
+    setGestures(on) {
+      gestures = on;
+      if (on) map.scrollZoom.enable({ around: 'center' });
+      else map.scrollZoom.disable();
+    },
     // Where the player marker is now ({ lat, lng }), or null before it is placed.
     player() {
       if (!playerMarker) return null;
