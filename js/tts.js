@@ -48,6 +48,19 @@ let recorded = {};
 const player = typeof Audio !== 'undefined' ? new Audio() : null;
 const norm = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
 
+// The mp3 for a text. Inside an element with data-voice (a demo Buddy or the narrator) the
+// recording in that voice comes first (`<voice>|<text>`), then the one keyed by the text alone.
+function recordingOf(text, block) {
+  const voiceKey = block?.closest?.('[data-voice]')?.dataset.voice;
+  return (voiceKey && recorded[`${voiceKey}|${norm(text)}`]) || recorded[norm(text)] || null;
+}
+
+// The recording a block would play (null: the browser voice reads it).
+export const fileFor = (block) => recordingOf(textOf(block), block);
+
+// True while something is being read aloud (mp3 or browser voice).
+export const speaking = () => Boolean((player && !player.paused) || synth?.speaking);
+
 // The most human voice the device has: neural/online voices (Edge "Natural", Chrome "Google"),
 // then Apple's downloaded Premium/Enhanced voices, then any Dutch voice.
 const RANK = [/natural|neural|online/i, /premium|enhanced|siri/i, /google/i];
@@ -100,7 +113,7 @@ export function speak(text, button = null, block = null) {
   };
   current = mine;
   if (button) setState(button, true);
-  const file = recorded[norm(text)];
+  const file = recordingOf(text, block);
   if (file && player) {
     player.src = `audio/${file}`;
     player.onended = end;

@@ -1,7 +1,9 @@
 // Makes the read-aloud audio with ElevenLabs: one mp3 per fixed text, in audio/, plus
 // audio/voices.json (normalised text -> file) that js/tts.js uses. Texts without an mp3 are
 // read by the browser's own voice, so this only covers what fits in the free plan:
-// the start screen, the stop screens (intro, Wist je dat?, secret) and the practice tips.
+// the start screen, the stop screens (intro, Wist je dat?, secret), the practice tips and
+// everything the demo says (js/demo/texts.js). Demo texts are keyed `<voice>|<text>` because the
+// same tip is said by Buddies with different voices (js/tts.js looks them up via data-voice).
 //
 //   node tools/voices.mjs            # only makes what is missing
 //   node tools/voices.mjs --dry      # lists the texts and the number of characters, no API calls
@@ -45,9 +47,14 @@ const VOICES = {
 export const norm = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
 
 const { STOPS } = await import(join(ROOT, 'js/stops.js'));
+const { LOCATIONS } = await import(join(ROOT, 'js/locations.js'));
+const { NOTICE, TIPS, END, here, BUDDY_VOICE } = await import(join(ROOT, 'js/demo/texts.js'));
 
 const items = [];
-const add = (text, voice) => items.push({ text: text.replace(/\s+/g, ' ').trim(), voice });
+const clean = (text) => text.replace(/\s+/g, ' ').trim();
+const add = (text, voice) => items.push({ text: clean(text), voice, key: norm(clean(text)) });
+// A demo text in one of the designed voices (`name` is the key in DUTCH).
+const addAs = (text, name) => items.push({ text: clean(text), voice: DUTCH[name], key: `${name}|${norm(clean(text))}` });
 
 // Start screen (index.html data-tts).
 const splash = readFileSync(join(ROOT, 'index.html'), 'utf8').match(/<p data-tts="([^"]+)"/)[1];
@@ -71,21 +78,36 @@ for (const file of readdirSync(gamesDir)) {
   }
 }
 
+// The demo: the notice and the end screen by the narrator, "Je staat nu bij ..." by each Buddy,
+// and the map tips in all three voices (the Buddy you start with says them).
+for (const line of NOTICE.lines) addAs(line, 'verteller');
+addAs(`${END.title} ${END.line}`, 'verteller');
+for (const loc of LOCATIONS) addAs(here(loc), BUDDY_VOICE[loc.id]);
+for (const name of Object.keys(DUTCH)) for (const tip of Object.values(TIPS)) addAs(tip, name);
+
 // Duplicates (the same tip in two games) are made once.
-const unique = [...new Map(items.map((i) => [norm(i.text), i])).values()];
+const unique = [...new Map(items.map((i) => [i.key, i])).values()];
 const chars = unique.reduce((n, i) => n + i.text.length, 0);
 
 const manifestPath = join(OUT, 'voices.json');
 const manifest = existsSync(manifestPath) ? JSON.parse(readFileSync(manifestPath, 'utf8')) : {};
-const todo = unique.filter((i) => !manifest[norm(i.text)] || !existsSync(join(OUT, manifest[norm(i.text)])));
+const todo = unique.filter((i) => !manifest[i.key] || !existsSync(join(OUT, manifest[i.key])));
 const todoChars = todo.reduce((n, i) => n + i.text.length, 0);
 console.log(`${unique.length} texts, ${chars} characters; still to make: ${todo.length} (${todoChars} characters)`);
 if (dry) {
-  for (const i of todo) console.log(`- [${Object.keys(VOICES).find((k) => VOICES[k] === i.voice)}] ${i.text}`);
+  for (const i of todo) console.log(`- [${Object.keys(DUTCH).find((k) => DUTCH[k] === i.voice)}] ${i.text}`);
   process.exit(0);
 }
 
 const key = process.env.ELEVENLABS_API_KEY ?? readFileSync(join(homedir(), '.config/elevenlabs.key'), 'utf8').trim();
+// Stop before spending more than the plan has left this month.
+const sub = await (await fetch('https://api.elevenlabs.io/v1/user/subscription', { headers: { 'xi-api-key': key } })).json();
+const left = sub.character_limit - sub.character_count;
+console.log(`credits left: ${left}`);
+if (!(todoChars <= left)) {
+  console.error(`Not enough credits: need ${todoChars}, ${left} left. Nothing made.`);
+  process.exit(1);
+}
 mkdirSync(OUT, { recursive: true });
 for (const i of todo) {
   const file = `${createHash('sha1').update(`${i.voice}:${i.text}`).digest('hex').slice(0, 12)}.mp3`;
@@ -104,7 +126,7 @@ for (const i of todo) {
     break;
   }
   writeFileSync(join(OUT, file), Buffer.from(await res.arrayBuffer()));
-  manifest[norm(i.text)] = file;
+  manifest[i.key] = file;
   writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 1)}\n`);
   console.log(`ok ${file}  ${i.text.slice(0, 60)}`);
 }

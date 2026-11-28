@@ -1,17 +1,17 @@
 import { LOCATIONS, RADIUS_M, photoUrl } from './locations.js';
-import { loadStamps, saveStamp, requestPersistence } from './storage.js';
+import { loadStamps, saveStamp, requestPersistence, clearStamps } from './storage.js';
 import { distanceM, isInRange } from './geo.js';
 import { createGameMap } from './map.js';
 import { renderBook, renderCredits, renderStampRow } from './book.js';
 import { THEMES, stampUrl, themeOf, themeVars } from './brand.js';
 import { twinnySvg } from './twinny.js';
 import { createStopPanel, hasStop, characterOf } from './stop.js';
-import { loadProgress, recordGame, recordStamps, levelFor } from './progress.js';
+import { loadProgress, recordGame, recordStamps, levelFor, clearProgress } from './progress.js';
 import { renderProgress } from './progressView.js';
 import { fetchRoute, progressOn } from './route.js';
 import { show, hide, setOrigin } from './ui.js';
 import { initTts } from './tts.js';
-import { newDemo, load as loadDemo, save as saveDemo } from './demo/flow.js';
+import { newDemo, load as loadDemo, save as saveDemo, reset as resetDemo } from './demo/flow.js';
 import { applyLocks, canTapStop, installLockGuard } from './demo/locks.js';
 import { createDemo } from './demo/demo.js';
 
@@ -412,7 +412,16 @@ demoRun = createDemo({
   els,
   get: () => demo,
   set: setDemo,
-  actions: { placePlayer, standAt, tapStop: onStopTapped, awaitRoute, isOpen, openBook: () => isOpen(els.sheet) || toggleSheet(true) },
+  actions: { placePlayer, standAt, tapStop: onStopTapped, awaitRoute, isOpen, openBook: () => isOpen(els.sheet) || toggleSheet(true),
+    totalXp: () => loadProgress().xp,
+    // A fresh demo for the next player: new random spawn, no stamps, no XP.
+    restart: () => {
+      resetDemo(localStorage);
+      clearStamps();
+      clearProgress();
+      location.reload();
+    },
+  },
 });
 
 // Test handle for tests/e2e (only with ?e2e in the URL).

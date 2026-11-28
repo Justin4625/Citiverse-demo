@@ -10,6 +10,14 @@ const runs = [
 
 const step = (page) => page.ev('window.__demo.state().step');
 
+// Every text the demo says has a recording in the speaker's voice (audio/voices.json via js/tts.js).
+async function recorded(page, selector, label) {
+  await page.waitFor(`!!document.querySelector(${JSON.stringify(selector)})`, 6000);
+  const missing = await page.ev(`import('${BASE}js/tts.js').then((m) => [...document.querySelectorAll(${JSON.stringify(selector)})].filter((b) => !m.fileFor(b)).map((b) => m.textOf(b)))`);
+  t.ok(missing.length === 0, `${label} has a recording ${missing.length ? JSON.stringify(missing) : ''}`);
+}
+const tip = '.guide__bubble';
+
 async function rotate(page, height) {
   // One finger dragged in a wide circle around the lower middle of the screen.
   const cx = 195;
@@ -58,15 +66,22 @@ for (const { width, height, block } of runs) {
   await page.tap('#splashStart');
   await page.waitFor(`!!document.querySelector('.demo-talk .coach__ok')`, 6000);
   await page.shot('flow-notice');
+  await recorded(page, '.demo-talk__line', `${size} notice`);
   t.ok((await step(page)) === 'notice', `${size} starts with the demo notice`);
   await page.tap('.demo-talk .coach__ok');
   await page.waitFor(`window.__demo.state().step === 'intro' && !!document.querySelector('.demo-talk .coach__ok')`, 6000);
   t.ok((await page.ev(`[...document.querySelectorAll('.demo-talk')].at(-1).querySelectorAll('.demo-talk__line').length`)) === 2, `${size} the Buddy says two lines`);
   await page.shot('flow-intro');
+  await recorded(page, '.demo-talk__line', `${size} intro`);
   await page.tap('.demo-talk .coach__ok');
   await page.waitFor(`window.__demo.state().step === 'rotate'`, 4000);
   await sleep(800);
   await page.shot('flow-rotate');
+  await recorded(page, tip, `${size} rotate tip`);
+  // Review focus 5: a tip still being read aloud stops when its step is done.
+  await page.tap('.guide__bubble .tts');
+  await sleep(500);
+  const reading = await page.ev(`import('${BASE}js/tts.js').then((m) => m.speaking())`);
   // Like a player, try again when one turn was not enough.
   for (let i = 0; i < 3 && (await step(page)) === 'rotate'; i++) {
     await rotate(page, height);
@@ -75,9 +90,13 @@ for (const { width, height, block } of runs) {
   await page.waitFor(`window.__demo.state().step === 'zoomIn'`, 6000);
   t.ok(true, `${size} turning the map moves on`);
   await sleep(800);
+  t.ok(reading && !(await page.ev(`import('${BASE}js/tts.js').then((m) => m.speaking())`)), `${size} read-aloud stops when the tip's step is done (was reading: ${reading})`);
+  t.ok(await page.ev('speechSynthesis.speaking === false'), `${size} the browser voice is silent after the step`);
+  await recorded(page, tip, `${size} zoom-in tip`);
   await wheel(page, -300);
   await page.waitFor(`window.__demo.state().step === 'zoomOut'`, 6000);
   await sleep(800);
+  await recorded(page, tip, `${size} zoom-out tip`);
   await wheel(page, 300, 6);
   await page.waitFor(`window.__demo.state().step === 'stop1'`, 6000);
   t.ok(true, `${size} zooming in and out moves on`);
@@ -86,6 +105,7 @@ for (const { width, height, block } of runs) {
   await page.waitFor(`!!document.querySelector('.demo-hotspot')`, 8000);
   await sleep(500);
   await page.shot('flow-stop1');
+  await recorded(page, tip, `${size} stop 1 tip`);
   const spot = await page.ev(`(() => { const r = document.querySelector('.demo-hotspot').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
   await page.tapAt(spot.x, spot.y);
   await sleep(40);
@@ -108,30 +128,39 @@ for (const { width, height, block } of runs) {
   await page.waitFor(`window.__demo.state().step === 'profile'`, 6000);
   t.ok(true, `${size} collecting stop 1 moves on`);
   await sleep(800);
+  await recorded(page, tip, `${size} profile tip`);
   await page.tap('#levelChip');
   await page.waitFor(`!document.querySelector('#progressSheet').hidden`, 4000);
   await sleep(1200);
   await page.shot('flow-profile');
+  await recorded(page, tip, `${size} profile-close tip`);
   await page.tap('#progressClose');
   await page.waitFor(`window.__demo.state().step === 'go'`, 6000);
   await sleep(800);
+  await recorded(page, tip, `${size} GO tip`);
   await page.tap('#bookToggle');
   await page.waitFor(`window.__demo.state().step === 'route'`, 6000);
   await sleep(1200);
   await page.shot('flow-route');
+  await recorded(page, tip, `${size} route tip`);
   const next = await page.ev('window.__demo.state().nextId');
   await page.tap(`#book [data-route="${next}"]`);
   await page.waitFor(`window.__demo.state().step === 'walk'`, 6000);
   await sleep(1500);
   await page.shot('flow-walk');
+  await recorded(page, tip, `${size} walk tip`);
   t.ok(await page.ev(`!document.querySelector('#bookToggle').hasAttribute('data-locked')`), `${size} the map stays usable while walking`);
   await page.waitFor(`window.__demo.state().step === 'stop2'`, 30000);
   t.ok(true, `${size} the walk arrives at stop 2`);
+  await sleep(800);
+  await recorded(page, tip, `${size} stop 2 tip`);
 
   await playStop(page, size, 'stop 2');
   await page.waitFor(`window.__demo.state().step === 'end'`, 6000);
   const s = await page.ev('window.__demo.state()');
   t.ok(Object.keys(s.stamps).length === 2 && s.stamps[s.spawnId] && s.stamps[s.nextId], `${size} ends with the two stamps`);
+  await recorded(page, '.demo-end [data-tts], .demo-end .demo-talk__line', `${size} end screen`);
+  await page.shot('flow-end');
   t.ok(page.errors.length === 0, `${size} no page errors ${JSON.stringify(page.errors)}`);
   page.close();
 }

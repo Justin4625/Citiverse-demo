@@ -3,13 +3,13 @@
 // step waits for the real action; nothing can be skipped. The game itself (map, stop panel,
 // sheets) stays in app.js; this file only drives it.
 
-import { LOCATIONS } from '../locations.js';
+import { LOCATIONS, photoUrl } from '../locations.js';
 import { STOPS } from '../stops.js';
 import { buddyUrl, themeVars } from '../brand.js';
 import { guide } from '../games/guide.js';
 import { hide } from '../ui.js';
 import { advance, collectOnce, walkMs } from './flow.js';
-import { NOTICE, TIPS, here, BUDDY_VOICE } from './texts.js';
+import { NOTICE, TIPS, END, here, BUDDY_VOICE } from './texts.js';
 import { distanceM } from '../geo.js';
 
 const TURN_DEG = 45;
@@ -70,7 +70,7 @@ function hotspot(gameMap, id, onTap) {
 }
 
 // ctx: { gameMap, els, get(), set(state), actions: { placePlayer(fix), standAt(loc), tapStop(id),
-//        awaitRoute() -> Promise<{ coords }>, isOpen(el), openBook() } }
+//        awaitRoute() -> Promise<{ coords }>, isOpen(el), openBook(), totalXp(), restart() } }
 export function createDemo({ gameMap, els, get, set, actions }) {
   let cleanups = [];
   const clear = () => {
@@ -164,7 +164,33 @@ export function createDemo({ gameMap, els, get, set, actions }) {
     stop2() {
       stopStep(get().nextId, TIPS.stop2);
     },
-    end() {},
+    // Thanks, the two stamps and the XP; "Speel opnieuw" clears the demo for the next player.
+    end() {
+      const s = get();
+      const el = document.createElement('section');
+      el.className = 'demo-end';
+      el.setAttribute('role', 'dialog');
+      el.setAttribute('aria-labelledby', 'demoEndTitle');
+      el.dataset.voice = 'verteller';
+      const stamp = (id) => {
+        const loc = byId(id);
+        return `<li class="demo-end__stamp" style="${themeVars(id)}"><img src="${photoUrl(loc)}" alt="" style="object-position:${loc.focus ?? '50% 50%'}"><span>${escape(loc.name)}</span></li>`;
+      };
+      el.innerHTML = `
+        <div class="demo-end__card">
+          <img class="demo-end__logo" src="img/dcr/logo.png" alt="">
+          <div class="demo-end__words" data-tts="${escape(`${END.title} ${END.line}`)}">
+            <h2 id="demoEndTitle" class="demo-end__title">${escape(END.title)}</h2>
+            <ul class="demo-end__stamps">${[s.spawnId, s.nextId].filter((id) => s.stamps[id]).map(stamp).join('')}</ul>
+            <p class="demo-end__xp"><strong>${actions.totalXp()} XP</strong> verdiend</p>
+            <p class="demo-end__line">${escape(END.line)}</p>
+          </div>
+          <button class="btn btn--action demo-end__again" data-go="again">${escape(END.button)}</button>
+        </div>`;
+      document.body.append(el);
+      el.querySelector('[data-go="again"]').addEventListener('click', () => actions.restart(), { once: true });
+      cleanups.push(() => el.remove());
+    },
   };
 
   function run() {
