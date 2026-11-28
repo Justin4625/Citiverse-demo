@@ -2686,3 +2686,27 @@ body:has(.route:not([hidden])) .status { top: calc(var(--top) + 150px); }
 .demo-end__line { margin: 10px 0 0; font-size: 0.98rem; line-height: 1.4; color: var(--ink); }
 .demo-end__again { width: 100%; margin-top: 18px; min-height: 52px; }
 @media (prefers-reduced-motion: reduce) { .demo-end, .demo-end__card, .demo-end__stamp img { animation: none; } }
+
+/* Demo: the word "Demo" on the splash, the button a sheet tip talks about, and the shield that
+   keeps taps off while a stamp lands. */
+.splash__demo {
+  margin-top: 4px;
+  padding: 4px 14px;
+  font-family: var(--display);
+  font-size: 0.95rem;
+  font-weight: 850;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #fff;
+  background: var(--pink-deep);
+  border-radius: 999px;
+  box-shadow: 0 3px 0 #7a1c43;
+  animation: pop-in 0.5s 0.15s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+}
+.demo-glow { position: relative; z-index: 1; animation: demo-glow 1.4s ease-in-out infinite; }
+@keyframes demo-glow {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(226, 69, 127, 0.55); }
+  50% { box-shadow: 0 0 0 10px rgba(226, 69, 127, 0); }
+}
+.demo-shield { position: fixed; inset: 0; z-index: 200; }
+@media (prefers-reduced-motion: reduce) { .splash__demo, .demo-glow { animation: none; } .demo-glow { outline: 3px solid var(--pink); outline-offset: 3px; } }

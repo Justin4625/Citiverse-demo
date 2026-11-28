@@ -11,7 +11,7 @@
 // The API key is read from ~/.config/elevenlabs.key (or ELEVENLABS_API_KEY). Never put it in
 // this repo: the repo is public.
 
-import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync, unlinkSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { homedir } from 'node:os';
 import { join, dirname } from 'node:path';
@@ -91,6 +91,16 @@ const chars = unique.reduce((n, i) => n + i.text.length, 0);
 
 const manifestPath = join(OUT, 'voices.json');
 const manifest = existsSync(manifestPath) ? JSON.parse(readFileSync(manifestPath, 'utf8')) : {};
+// Texts that changed or are gone: their recordings go (the service worker caches every file).
+const wanted = new Set(unique.map((i) => i.key));
+const stale = Object.keys(manifest).filter((k) => !wanted.has(k));
+if (stale.length) console.log(`${stale.length} old recordings${dry ? ' would be' : ''} removed`);
+if (!dry) {
+  for (const k of stale) delete manifest[k];
+  const used = new Set(Object.values(manifest));
+  for (const f of readdirSync(OUT)) if (f.endsWith('.mp3') && !used.has(f)) unlinkSync(join(OUT, f));
+  writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 1)}\n`);
+}
 const todo = unique.filter((i) => !manifest[i.key] || !existsSync(join(OUT, manifest[i.key])));
 const todoChars = todo.reduce((n, i) => n + i.text.length, 0);
 console.log(`${unique.length} texts, ${chars} characters; still to make: ${todo.length} (${todoChars} characters)`);

@@ -54,6 +54,9 @@ async function playStop(page, size, label) {
   t.ok(!(await page.ev(`!!document.querySelector('[data-go="again"]')`)), `${size} ${label}: no replay button`);
   if (process.env.DEBUG) console.log('before collect', await page.ev(`(() => { const b = document.querySelector('[data-go="collect"]').getBoundingClientRect(); return document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2).outerHTML.slice(0, 90); })()`));
   await page.tap('[data-go="collect"]');
+  // The stamp moment plays out first: taps are shielded and no tip shows yet.
+  await sleep(500);
+  t.ok(await page.ev(`!!document.querySelector('.demo-shield') && !document.querySelector('.guide')`), `${size} ${label}: the stamp animation plays first, taps blocked`);
   await sleep(2500);
   if (process.env.DEBUG) console.log('after collect', JSON.stringify(await page.ev('window.__demo.state()')), page.errors, await page.ev(`JSON.stringify({ panel: !document.querySelector('#stopPanel').hidden, text: document.querySelector('#stopPanel').innerText.slice(-60) })`));
 }
@@ -132,7 +135,10 @@ for (const { width, height, block } of runs) {
   await page.tap('#levelChip');
   await page.waitFor(`!document.querySelector('#progressSheet').hidden`, 4000);
   await sleep(1200);
+  t.ok(await page.ev(`!document.querySelector('.guide.is-on') && document.querySelector('#progressSheet').contains(document.elementFromPoint(195, ${Math.round(height * 0.6)}))`), `${size} the profile can be looked through first (no tip over it)`);
+  await sleep(3500);
   await page.shot('flow-profile');
+  t.ok(await page.ev(`document.querySelector('#progressClose').classList.contains('demo-glow') && document.querySelector('#progressSheet').contains(document.elementFromPoint(195, ${Math.round(height * 0.4)}))`), `${size} then the close button lights up, the sheet stays usable`);
   await recorded(page, tip, `${size} profile-close tip`);
   await page.tap('#progressClose');
   await page.waitFor(`window.__demo.state().step === 'go'`, 6000);
@@ -141,6 +147,8 @@ for (const { width, height, block } of runs) {
   await page.tap('#bookToggle');
   await page.waitFor(`window.__demo.state().step === 'route'`, 6000);
   await sleep(1200);
+  t.ok(await page.ev(`!document.querySelector('.guide.is-on') && !!document.querySelector('#book').closest('.sheet').contains(document.elementFromPoint(195, ${Math.round(height * 0.6)}))`), `${size} the stamp book can be looked through first (no tip over it)`);
+  await sleep(3500);
   await page.shot('flow-route');
   await recorded(page, tip, `${size} route tip`);
   const next = await page.ev('window.__demo.state().nextId');

@@ -13,6 +13,7 @@ import { NOTICE, TIPS, END, here, BUDDY_VOICE } from './texts.js';
 import { distanceM } from '../geo.js';
 
 const TURN_DEG = 45;
+const BROWSE_MS = 4000; // time to look around a sheet before the tip comes
 const ZOOM_STEP = 0.7;
 const byId = (id) => LOCATIONS.find((l) => l.id === id);
 const escape = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -70,7 +71,7 @@ function hotspot(gameMap, id, onTap) {
 }
 
 // ctx: { gameMap, els, get(), set(state), actions: { placePlayer(fix), standAt(loc), tapStop(id),
-//        awaitRoute() -> Promise<{ coords }>, isOpen(el), openBook(), stopBusy(), totalXp(), restart() } }
+//        awaitRoute() -> Promise<{ coords }>, isOpen(el), openBook(), stopBusy(), routeTo() -> id|null, afterStamp() -> Promise, totalXp(), restart() } }
 export function createDemo({ gameMap, els, get, set, actions }) {
   let cleanups = [];
   const clear = () => {
@@ -90,6 +91,21 @@ export function createDemo({ gameMap, els, get, set, actions }) {
     const d = Math.abs(((gameMap.view().bearing - start + 540) % 360) - 180);
     return d >= TURN_DEG;
   };
+
+  // Lights up the button a sheet tip talks about, until the step ends.
+  function glow(el) {
+    el?.classList.add('demo-glow');
+    cleanups.push(() => el?.classList.remove('demo-glow'));
+  }
+
+  // First free time to scroll through an open sheet, then a tip at the bottom that covers nothing.
+  function browse(text, wait, light, onDone) {
+    const timer = setTimeout(() => {
+      glow(light());
+      show([{ free: true, low: true, text, wait }], onDone);
+    }, BROWSE_MS);
+    cleanups.push(() => clearTimeout(timer));
+  }
 
   function stopStep(id, tip) {
     cleanups.push(hotspot(gameMap, id, actions.tapStop));
@@ -123,28 +139,35 @@ export function createDemo({ gameMap, els, get, set, actions }) {
     stop1() {
       stopStep(get().spawnId, TIPS.stop1);
     },
+    // Open your profile, look around as long as you like, then close it.
     profile() {
-      show(
-        [
-          { target: '#levelChip', text: TIPS.profile, wait: () => actions.isOpen(els.progressSheet) },
-          { target: '#progressClose', text: TIPS.profileClose },
-        ],
-        () => next('profile'),
-      );
+      show([{ target: '#levelChip', text: TIPS.profile, wait: () => actions.isOpen(els.progressSheet) }], () => {
+        const closed = () => els.progressSheet.hidden;
+        browse(TIPS.profileClose, closed, () => els.progressSheet.querySelector('#progressClose'), () => next('profile'));
+        // Closed before the tip came: move on all the same.
+        const watch = setInterval(() => closed() && (clearInterval(watch), next('profile')), 200);
+        cleanups.push(() => clearInterval(watch));
+      });
     },
     go() {
       show([{ target: '#bookToggle', text: TIPS.go }], () => next('go'));
     },
+    // Look through the stamp book, then tap Route on the next stop (its button lights up).
     route() {
       const id = get().nextId;
       // After a refresh the stamp book is closed again; the step starts inside it.
       actions.openBook();
-      const target = () => {
-        const el = document.querySelector(`#book [data-route="${id}"]`);
-        el?.scrollIntoView({ block: 'center' });
-        return el;
-      };
-      show([{ target, text: TIPS.route }], () => next('route'));
+      const routed = () => actions.routeTo() === id;
+      browse(TIPS.route, routed, () => document.querySelector(`#book [data-route="${id}"]`), () => {});
+      const watch = setInterval(() => {
+        if (routed()) next('route');
+        // Book closed without a route: back to "tap GO".
+        else if (els.sheet.hidden) {
+          set({ ...get(), step: 'go' });
+          run();
+        }
+      }, 200);
+      cleanups.push(() => clearInterval(watch));
     },
     async walk() {
       let arrived = false;
@@ -210,11 +233,16 @@ export function createDemo({ gameMap, els, get, set, actions }) {
         if (id && !s.stamps[id] && !actions.stopBusy()) run();
       }, 600);
     },
+    // The stamp is saved at once (a refresh keeps it); the next step starts after its animation.
     onCollected(loc, xp) {
       const s = get();
       const { state } = collectOnce(s, loc.id, xp);
-      set(state);
-      next(s.step === 'stop1' && loc.id === s.spawnId ? 'stop1' : s.step === 'stop2' && loc.id === s.nextId ? 'stop2' : null);
+      const from = s.step === 'stop1' && loc.id === s.spawnId ? 'stop1' : s.step === 'stop2' && loc.id === s.nextId ? 'stop2' : null;
+      set(advance(state, from));
+      if (get().step !== s.step) {
+        clear();
+        actions.afterStamp().then(run);
+      }
     },
   };
 }

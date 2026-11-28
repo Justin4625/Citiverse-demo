@@ -19,17 +19,17 @@ export const TIPS = {
   zoomOut: 'Zoom nu uit. Schuif je vingers naar elkaar toe.',
   stop1: 'Tik op mijn stop. Dan kun je mij helpen.',
   profile: 'Tik op het logo. Daar zie je je level en badges.',
-  profileClose: 'Mooi! Sluit je profiel weer.',
+  profileClose: 'Kijk maar rond. Klaar? Tik op het kruisje.',
   go: 'Tik op GO. Daar staan al je stempels.',
-  route: 'Tik op Route. Dan lopen we naar de volgende stop.',
-  walk: 'We lopen erheen. Zoomen en draaien mag gewoon.',
+  route: 'Kijk maar rond. Klaar? Tik op de Route-knop die oplicht.',
+  walk: 'We lopen erheen.',
   stop2: 'We zijn er! Tik op de stop.',
 };
 
 export const END = {
   title: 'Bedankt voor het spelen!',
-  line: 'In de echte game zijn er tien stops in heel Rotterdam.',
-  button: 'Speel opnieuw',
+  line: 'In de echte game zijn er nog veel meer stops en digitale rechten om te ontdekken.',
+  button: 'Afsluiten',
 };
 
 // Which of the three designed Dutch voices each Buddy speaks with (tools/voices.mjs records them;

@@ -253,6 +253,24 @@ function showToast(loc, achievements = []) {
   toastTimer = setTimeout(close, achievements.length ? 1800 : 1200);
 }
 
+// The demo waits for the whole stamp moment (card, confetti, the stamp flying into GO) and
+// nothing can be tapped meanwhile.
+function afterStamp() {
+  const shield = document.createElement('div');
+  shield.className = 'demo-shield';
+  document.body.append(shield);
+  return new Promise((resolve) => {
+    const check = () => {
+      if (!els.toast.hidden) return setTimeout(check, 100);
+      setTimeout(() => {
+        shield.remove();
+        resolve();
+      }, 900);
+    };
+    setTimeout(check, 300);
+  });
+}
+
 // A copy of the stamp flies from the card into the GO button, which bounces when it lands.
 function flyStampToBook(stamp) {
   if (!stamp || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -415,6 +433,8 @@ demoRun = createDemo({
   actions: { placePlayer, standAt, tapStop: onStopTapped, awaitRoute, isOpen, openBook: () => isOpen(els.sheet) || toggleSheet(true),
     // A stop is opening or open (the camera dives first, the panel comes after).
     stopBusy: () => diving || !els.stopPanel.hidden,
+    routeTo: () => route?.loc.id ?? null,
+    afterStamp,
     totalXp: () => loadProgress().xp,
     // A fresh demo for the next player: new random spawn, no stamps, no XP.
     restart: () => {

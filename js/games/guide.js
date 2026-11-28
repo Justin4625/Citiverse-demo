@@ -15,7 +15,9 @@
 //   wait: 'tap' (default: the player taps the target) | 'ok' (an Oké button) | () => boolean,
 //   pad: extra room around the spotlight in px,
 //   free: true for a step without a target: nothing is dimmed, the map stays free to use and the
-//         bubble sits low on the screen (e.g. "turn the map"); needs wait: 'ok' or a function,
+//         bubble sits high on the screen (e.g. "turn the map"); needs wait: 'ok' or a function,
+//   low: with free, the bubble sits at the bottom instead (over an open sheet, so its header and
+//        close button stay in view),
 // }
 // Only the spotlighted element can be tapped while a step waits for a tap.
 // It runs in the practice round that every minigame starts with (stop.js), never in the real game.
@@ -58,9 +60,9 @@ export function guide(host, steps, { onDone = () => {}, buddy = null, voice = nu
       // Nothing dimmed, no spotlight: the bubble sits high, under the top buttons, so the
       // Twinny (low on the map) and the fingers on the map stay in view.
       for (const b of Object.values(blocks)) Object.assign(b.style, { width: '0px', height: '0px' });
-      bubble.style.top = 'calc(env(safe-area-inset-top, 0px) + 104px)';
-      bubble.style.bottom = '';
-      bubble.classList.add('is-below');
+      bubble.style.top = step.low ? '' : 'calc(env(safe-area-inset-top, 0px) + 104px)';
+      bubble.style.bottom = step.low ? 'calc(env(safe-area-inset-bottom, 0px) + 16px)' : '';
+      bubble.classList.toggle('is-below', !step.low);
       frame = requestAnimationFrame(place);
       return;
     }

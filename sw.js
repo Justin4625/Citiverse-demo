@@ -1,6 +1,6 @@
 // Network-first with cache fallback, so the app shell still opens offline. On install it also
 // caches every recorded line (audio/voices.json), so the demo plays on weak wifi.
-const CACHE = 'citiverse-demo-v3';
+const CACHE = 'citiverse-demo-v4';
 const SHELL = [
   './', './index.html', './styles.css', './manifest.webmanifest', './icon.svg', './data/index.json',
   './js/app.js', './js/geo.js', './js/storage.js', './js/locations.js',
