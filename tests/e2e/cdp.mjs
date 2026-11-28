@@ -13,7 +13,7 @@ let nextPort = 9400 + Math.floor(Math.random() * 400);
 
 // Opens a page. `block`: URL substrings whose requests fail (e.g. the router).
 // `init`: JS run in the page before any of its own scripts.
-export async function open({ width = 390, height = 844, url = BASE, block = [], init = '' } = {}) {
+export async function open({ width = 390, height = Number(process.env.HEIGHT ?? 844), url = BASE, block = [], init = '' } = {}) {
   const port = nextPort++;
   const profile = `/tmp/citiverse-demo-e2e-${port}`;
   rmSync(profile, { recursive: true, force: true });

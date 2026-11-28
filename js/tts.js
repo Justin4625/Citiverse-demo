@@ -61,6 +61,9 @@ export const fileFor = (block) => recordingOf(textOf(block), block);
 // True while something is being read aloud (mp3 or browser voice).
 export const speaking = () => Boolean((player && !player.paused) || synth?.speaking);
 
+// The mp3 player's source and readiness (tests check that a recording loads, also offline).
+export const recording = () => ({ src: player?.src ?? '', ready: player?.readyState ?? 0 });
+
 // The most human voice the device has: neural/online voices (Edge "Natural", Chrome "Google"),
 // then Apple's downloaded Premium/Enhanced voices, then any Dutch voice.
 const RANK = [/natural|neural|online/i, /premium|enhanced|siri/i, /google/i];

@@ -1,5 +1,6 @@
-// Network-first with cache fallback, so the app shell still opens offline.
-const CACHE = 'citiverse-demo-v1';
+// Network-first with cache fallback, so the app shell still opens offline. On install it also
+// caches every recorded line (audio/voices.json), so the demo plays on weak wifi.
+const CACHE = 'citiverse-demo-v2';
 const SHELL = [
   './', './index.html', './styles.css', './manifest.webmanifest', './icon.svg', './data/index.json',
   './js/app.js', './js/geo.js', './js/storage.js', './js/locations.js',
@@ -11,6 +12,7 @@ const SHELL = [
   './js/games/watNodig.js', './js/games/koopjesjacht.js', './js/games/moderator.js', './js/games/overDeBrug.js',
   './js/games/kruisverhoor.js', './js/games/overtuigDeStad.js', './js/games/ontsnapUitDeApp.js',
   './js/games/pitchInDeRaad.js', './js/games/algoritme.js', './js/brand.js', './js/twinny.js', './js/twinny3d.js', './js/ui.js', './js/tts.js', './js/stops3d.js',
+  './js/demo/demo.js', './js/demo/flow.js', './js/demo/locks.js', './js/demo/texts.js', './audio/voices.json',
   // Digital Child Rights artwork (img/dcr): per theme a buddy, icon, GO stamp and star.
   './img/dcr/logo.png', './img/dcr/bg-portrait.jpg', './img/dcr/bg-landscape.jpg',
   './img/dcr/stamp-dcr.png', './img/dcr/star-dcr.png',
@@ -21,7 +23,15 @@ const SHELL = [
 
 self.addEventListener('install', (e) => {
   // 'reload' skips the browser's HTTP cache, so a new version never mixes with old files.
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL.map((url) => new Request(url, { cache: 'reload' })))));
+  const fresh = (url) => new Request(url, { cache: 'reload' });
+  e.waitUntil(
+    caches.open(CACHE).then(async (c) => {
+      await c.addAll(SHELL.map(fresh));
+      // Every mp3 the manifest names (read from the copy just cached).
+      const voices = await (await c.match('./audio/voices.json')).json();
+      await c.addAll([...new Set(Object.values(voices))].map((f) => fresh(`./audio/${f}`)));
+    }),
+  );
   self.skipWaiting();
 });
 
@@ -39,10 +49,11 @@ self.addEventListener('fetch', (e) => {
   const sameOrigin = url.origin === location.origin;
   // Map data and pictures are big and only change with a new version of the app (which gets a
   // new CACHE and so starts fresh): served from the cache when there, fetched once otherwise.
-  if (sameOrigin && /\/(data|img)\//.test(url.pathname)) {
+  if (sameOrigin && /\/(data|img|audio)\//.test(url.pathname) && !url.pathname.endsWith('/audio/voices.json')) {
     e.respondWith(
       caches.match(e.request).then((hit) => hit || fetch(e.request).then((res) => {
-        if (res.ok) {
+        // Only whole files: an mp3 can come back as a 206 part, which the cache refuses.
+        if (res.status === 200) {
           const copy = res.clone();
           caches.open(CACHE).then((c) => c.put(e.request, copy));
         }
