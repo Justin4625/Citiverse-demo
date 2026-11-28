@@ -70,7 +70,7 @@ function hotspot(gameMap, id, onTap) {
 }
 
 // ctx: { gameMap, els, get(), set(state), actions: { placePlayer(fix), standAt(loc), tapStop(id),
-//        awaitRoute() -> Promise<{ coords }>, isOpen(el) } }
+//        awaitRoute() -> Promise<{ coords }>, isOpen(el), openBook() } }
 export function createDemo({ gameMap, els, get, set, actions }) {
   let cleanups = [];
   const clear = () => {
@@ -137,6 +137,8 @@ export function createDemo({ gameMap, els, get, set, actions }) {
     },
     route() {
       const id = get().nextId;
+      // After a refresh the stamp book is closed again; the step starts inside it.
+      actions.openBook();
       const target = () => {
         const el = document.querySelector(`#book [data-route="${id}"]`);
         el?.scrollIntoView({ block: 'center' });

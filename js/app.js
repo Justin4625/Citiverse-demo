@@ -42,7 +42,9 @@ const els = {
 
 let stamps = loadStamps();
 // The demo's step, spawn and next stop (js/demo/flow.js); saved on every change.
+// A new demo is saved straight away, so a refresh keeps the same spawn stop.
 let demo = loadDemo(localStorage) ?? newDemo(LOCATIONS);
+saveDemo(demo, localStorage);
 let demoRun = null; // js/demo/demo.js, started after the splash
 let lastXp = 0; // XP of the last played game, recorded with its stamp
 let opens = 0; // stop panels opened (for tests)
@@ -410,7 +412,7 @@ demoRun = createDemo({
   els,
   get: () => demo,
   set: setDemo,
-  actions: { placePlayer, standAt, tapStop: onStopTapped, awaitRoute, isOpen },
+  actions: { placePlayer, standAt, tapStop: onStopTapped, awaitRoute, isOpen, openBook: () => isOpen(els.sheet) || toggleSheet(true) },
 });
 
 // Test handle for tests/e2e (only with ?e2e in the URL).
@@ -422,6 +424,11 @@ if (new URLSearchParams(location.search).has('e2e')) {
     tapStop: onStopTapped,
     // Puts the player next to a stop, in range.
     place: (id) => placePlayer(standAt(LOCATIONS.find((l) => l.id === id))),
+    // True when the player stands within the stop's reach.
+    near: (id) => {
+      const p = gameMap.player();
+      return !!p && distanceM(p, LOCATIONS.find((l) => l.id === id)) <= RADIUS_M;
+    },
     skipGame: () => stopPanel.skipGame(),
     run: () => demoRun.run(),
     route: () => (route ? { to: route.loc.id, points: route.data?.coords.length ?? 0 } : null),
