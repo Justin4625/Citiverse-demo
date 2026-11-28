@@ -26,6 +26,7 @@ const centre = (sel) => `(() => { const r = document.querySelector(${JSON.string
   const page = await open({ url: `${BASE}?e2e` });
   await page.ev('localStorage.clear()');
   await page.reload();
+  await page.waitFor(`!!document.querySelector('#splashStart')`, 8000);
   await page.tap('#splashStart');
   await sleep(1200);
   await page.ev(`document.querySelectorAll('.demo-talk').forEach((d) => d.remove())`);
@@ -51,6 +52,7 @@ const centre = (sel) => `(() => { const r = document.querySelector(${JSON.string
   const page = await open({ url: `${BASE}?e2e`, hang: ['routing.openstreetmap.de'] });
   await page.ev('localStorage.clear()');
   await page.reload();
+  await page.waitFor(`!!document.querySelector('#splashStart')`, 8000);
   await page.tap('#splashStart');
   await sleep(1200);
   await page.ev(`document.querySelectorAll('.demo-talk').forEach((d) => d.remove())`);
@@ -75,6 +77,32 @@ const centre = (sel) => `(() => { const r = document.querySelector(${JSON.string
   await page.waitFor(`caches.keys().then(async (k) => k.length && !!(await (await caches.open(k[0])).match('audio/${file}')))`, 30000);
   const r = await page.ev(`fetch('audio/${file}', { headers: { Range: 'bytes=0-99' } }).then(async (res) => ({ status: res.status, len: (await res.arrayBuffer()).byteLength, range: res.headers.get('content-range') }))`);
   t.ok(r.status === 206 && r.len === 100 && /^bytes 0-99\/\d+$/.test(r.range ?? ''), `cached mp3 answers a range request with 206 (${JSON.stringify(r)})`);
+  page.close();
+}
+// 5. Tapping your own stops before their step: a fitting line, never "play it in the real game".
+{
+  const page = await open({ url: `${BASE}?e2e` });
+  await page.ev('localStorage.clear()');
+  await page.reload();
+  await page.waitFor(`!!document.querySelector('#splashStart')`, 8000);
+  await page.tap('#splashStart');
+  await sleep(1200);
+  await page.ev(`document.querySelectorAll('.demo-talk').forEach((d) => d.remove())`);
+  const say = async (step, which) => {
+    await page.ev(`window.__demo.setStep('${step}'); window.__demo.run()`);
+    await sleep(300);
+    await page.ev(`window.__demo.tapStop(window.__demo.state().${which})`);
+    await sleep(300);
+    return page.ev(`document.querySelector('#status').hidden ? '' : document.querySelector('#status').textContent`);
+  };
+  for (const [step, which] of [['rotate', 'spawnId'], ['zoomIn', 'nextId'], ['go', 'nextId']]) {
+    const text = await say(step, which);
+    t.ok(text && !text.includes('echte game'), `tap on own stop (${which}) at ${step}: "${text}"`);
+  }
+  const other = await page.ev(`(() => { const s = window.__demo.state(); return ['centraal', 'markthal', 'euromast'].find((id) => id !== s.spawnId && id !== s.nextId); })()`);
+  await page.ev(`window.__demo.tapStop('${other}')`);
+  await sleep(300);
+  t.ok((await page.ev(`document.querySelector('#status').textContent`)).includes('echte game'), 'another stop still says it is played in the real game');
   page.close();
 }
 t.done();

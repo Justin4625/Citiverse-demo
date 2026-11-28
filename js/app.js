@@ -345,12 +345,20 @@ function enterStop(loc) {
   stopPanel.open(loc, { isCollected: Boolean(stamps[loc.id]), isOnSite: Boolean(isNear(loc)) });
 }
 
+// What a tap on a stop says while the demo does not let you play it yet (or any more).
+function lockedStopLine(id) {
+  if (demo.stamps[id]) return 'Deze stempel heb je al!';
+  if (id === demo.spawnId) return 'Eerst leer je de kaart kennen. Daarna help je mij.';
+  if (id === demo.nextId) return demo.step === 'walk' ? 'We zijn er bijna!' : 'Daar gaan we straks naartoe.';
+  return 'Deze stop speel je in de echte game.';
+}
+
 // Tapping a stop on the map: the camera dives at the stop, then its screen grows out of it.
 let diving = false;
 function onStopTapped(id) {
   const loc = LOCATIONS.find((l) => l.id === id);
   if (!canTapStop(demo, id)) {
-    showStatus('Deze stop speel je in de echte game.');
+    showStatus(lockedStopLine(id));
     return;
   }
   // A second tap while the camera still dives at the stop is ignored: one panel, once.
