@@ -70,7 +70,7 @@ function hotspot(gameMap, id, onTap) {
 }
 
 // ctx: { gameMap, els, get(), set(state), actions: { placePlayer(fix), standAt(loc), tapStop(id),
-//        awaitRoute() -> Promise<{ coords }>, isOpen(el), openBook(), totalXp(), restart() } }
+//        awaitRoute() -> Promise<{ coords }>, isOpen(el), openBook(), stopBusy(), totalXp(), restart() } }
 export function createDemo({ gameMap, els, get, set, actions }) {
   let cleanups = [];
   const clear = () => {
@@ -201,12 +201,13 @@ export function createDemo({ gameMap, els, get, set, actions }) {
   return {
     run,
     // The stop panel closed: still on a stop step without its stamp means it was closed early,
-    // so point at the stop again.
+    // so point at the stop again. Not when the stop was tapped again meanwhile: the guide's
+    // dimmed screen would then lie over the opening stop and block its buttons.
     onPanelClosed() {
       setTimeout(() => {
         const s = get();
         const id = s.step === 'stop1' ? s.spawnId : s.step === 'stop2' ? s.nextId : null;
-        if (id && !s.stamps[id] && els.stopPanel.hidden) run();
+        if (id && !s.stamps[id] && !actions.stopBusy()) run();
       }, 600);
     },
     onCollected(loc, xp) {

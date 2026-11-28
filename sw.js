@@ -1,6 +1,6 @@
 // Network-first with cache fallback, so the app shell still opens offline. On install it also
 // caches every recorded line (audio/voices.json), so the demo plays on weak wifi.
-const CACHE = 'citiverse-demo-v2';
+const CACHE = 'citiverse-demo-v3';
 const SHELL = [
   './', './index.html', './styles.css', './manifest.webmanifest', './icon.svg', './data/index.json',
   './js/app.js', './js/geo.js', './js/storage.js', './js/locations.js',
@@ -43,6 +43,28 @@ self.addEventListener('activate', (e) => {
   );
 });
 
+// The audio element asks for byte ranges; Safari wants those answered with a 206 part, not the
+// whole cached file.
+async function ranged(res, request) {
+  const m = /^bytes=(\d*)-(\d*)$/.exec(request.headers.get('range') ?? '');
+  if (!m || res.status !== 200) return res;
+  const body = await res.arrayBuffer();
+  const size = body.byteLength;
+  let start = m[1] === '' ? size - Number(m[2]) : Number(m[1]);
+  const end = m[1] === '' || m[2] === '' ? size - 1 : Math.min(Number(m[2]), size - 1);
+  start = Math.max(0, start);
+  if (start > end) return new Response(null, { status: 416, headers: { 'content-range': `bytes */${size}` } });
+  return new Response(body.slice(start, end + 1), {
+    status: 206,
+    headers: {
+      'content-type': res.headers.get('content-type') ?? 'audio/mpeg',
+      'content-range': `bytes ${start}-${end}/${size}`,
+      'content-length': String(end - start + 1),
+      'accept-ranges': 'bytes',
+    },
+  });
+}
+
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
   const url = new URL(e.request.url);
@@ -51,14 +73,14 @@ self.addEventListener('fetch', (e) => {
   // new CACHE and so starts fresh): served from the cache when there, fetched once otherwise.
   if (sameOrigin && /\/(data|img|audio)\//.test(url.pathname) && !url.pathname.endsWith('/audio/voices.json')) {
     e.respondWith(
-      caches.match(e.request).then((hit) => hit || fetch(e.request).then((res) => {
+      caches.match(e.request).then((hit) => (hit ? ranged(hit, e.request) : fetch(e.request).then((res) => {
         // Only whole files: an mp3 can come back as a 206 part, which the cache refuses.
         if (res.status === 200) {
           const copy = res.clone();
           caches.open(CACHE).then((c) => c.put(e.request, copy));
         }
         return res;
-      })),
+      }))),
     );
     return;
   }

@@ -4,6 +4,7 @@ import { distanceM } from './geo.js';
 // free, no key, data © OpenStreetMap). Only the start and end point are sent, rounded to about
 // 10 m. Without a connection the route falls back to a straight line.
 const ROUTER = 'https://routing.openstreetmap.de/routed-foot/route/v1/foot';
+const ROUTER_TIMEOUT_MS = 6000;
 // About 5 km/h.
 const M_PER_MIN = 83;
 
@@ -41,8 +42,11 @@ function closest(coords, pos) {
 
 export async function fetchRoute(from, to) {
   const url = `${ROUTER}/${round(from.lng)},${round(from.lat)};${round(to.lng)},${round(to.lat)}?overview=full&geometries=geojson&steps=true`;
+  // On weak wifi the router can hang instead of failing: give up after a few seconds.
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), ROUTER_TIMEOUT_MS);
   try {
-    const res = await fetch(url);
+    const res = await fetch(url, { signal: ctrl.signal });
     const data = await res.json();
     if (data.code !== 'Ok') throw new Error(data.code);
     const coords = data.routes[0].geometry.coordinates;
@@ -55,6 +59,8 @@ export async function fetchRoute(from, to) {
     return { coords: [...coords, [to.lng, to.lat]], steps };
   } catch {
     return { coords: [[from.lng, from.lat], [to.lng, to.lat]], steps: [] };
+  } finally {
+    clearTimeout(timer);
   }
 }
 

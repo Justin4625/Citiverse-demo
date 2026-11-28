@@ -403,7 +403,7 @@ document.getElementById('splashStart').addEventListener('click', () => {
   // A timer, not animationend: with reduced motion the fade-out never runs.
   setTimeout(() => (splash.hidden = true), 450);
   setTimeout(() => demoRun.run(), 700);
-});
+}, { once: true }); // a double tap must not start the demo twice
 
 // You stand at your start stop, or at the second one once the walk is behind you.
 placePlayer(standAt(LOCATIONS.find((l) => l.id === (['stop2', 'end'].includes(demo.step) ? demo.nextId : demo.spawnId))));
@@ -413,6 +413,8 @@ demoRun = createDemo({
   get: () => demo,
   set: setDemo,
   actions: { placePlayer, standAt, tapStop: onStopTapped, awaitRoute, isOpen, openBook: () => isOpen(els.sheet) || toggleSheet(true),
+    // A stop is opening or open (the camera dives first, the panel comes after).
+    stopBusy: () => diving || !els.stopPanel.hidden,
     totalXp: () => loadProgress().xp,
     // A fresh demo for the next player: new random spawn, no stamps, no XP.
     restart: () => {

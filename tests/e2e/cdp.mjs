@@ -11,9 +11,10 @@ export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 let nextPort = 9400 + Math.floor(Math.random() * 400);
 
-// Opens a page. `block`: URL substrings whose requests fail (e.g. the router).
+// Opens a page. `block`: URL substrings whose requests fail (e.g. the router); `hang`: URL
+// substrings whose requests never answer (a router on weak wifi).
 // `init`: JS run in the page before any of its own scripts.
-export async function open({ width = 390, height = Number(process.env.HEIGHT ?? 844), url = BASE, block = [], init = '' } = {}) {
+export async function open({ width = 390, height = Number(process.env.HEIGHT ?? 844), url = BASE, block = [], hang = [], init = '' } = {}) {
   const port = nextPort++;
   const profile = `/tmp/citiverse-demo-e2e-${port}`;
   rmSync(profile, { recursive: true, force: true });
@@ -46,6 +47,7 @@ export async function open({ width = 390, height = Number(process.env.HEIGHT ?? 
     if (d.method === 'Runtime.exceptionThrown') errors.push(d.params.exceptionDetails.exception?.description ?? d.params.exceptionDetails.text);
     if (d.method === 'Network.requestWillBeSent') requests.push(d.params.request.url);
     if (d.method === 'Fetch.requestPaused') {
+      if (hang.some((h) => d.params.request.url.includes(h))) return;
       const blocked = block.some((b) => d.params.request.url.includes(b));
       send(blocked ? 'Fetch.failRequest' : 'Fetch.continueRequest', blocked ? { requestId: d.params.requestId, errorReason: 'InternetDisconnected' } : { requestId: d.params.requestId });
     }
@@ -53,7 +55,9 @@ export async function open({ width = 390, height = Number(process.env.HEIGHT ?? 
   await send('Runtime.enable');
   await send('Page.enable');
   await send('Network.enable');
-  if (block.length) await send('Fetch.enable', { patterns: [{ urlPattern: '*' }] });
+  // Requests the service worker makes are not paused for the page, so skip the worker here.
+  if (block.length || hang.length) await send('Network.setBypassServiceWorker', { bypass: true });
+  if (block.length || hang.length) await send('Fetch.enable', { patterns: [{ urlPattern: '*' }] });
   await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 2, mobile: true });
   if (init) await send('Page.addScriptToEvaluateOnNewDocument', { source: init });
   await send('Page.navigate', { url });
