@@ -11,7 +11,7 @@ import { renderProgress } from './progressView.js';
 import { fetchRoute, progressOn } from './route.js';
 import { show, hide, setOrigin } from './ui.js';
 import { initTts } from './tts.js';
-import { newDemo, load as loadDemo, save as saveDemo, reset as resetDemo } from './demo/flow.js';
+import { newDemo, load as loadDemo, save as saveDemo, reset as resetDemo, isUnlocked } from './demo/flow.js';
 import { applyLocks, canTapStop, installLockGuard } from './demo/locks.js';
 import { createDemo } from './demo/demo.js';
 
@@ -377,10 +377,16 @@ function onStopTapped(id) {
 }
 gameMap.onStopTap(onStopTapped);
 // The pointer at the screen edge starts a walking route to the stop it points at.
-gameMap.onPointerTap((id) => {
+// Only in the Route step: earlier it would skip the stamp book's lesson.
+function onPointerTapped(id) {
+  if (!isUnlocked(demo, `route:${id}`)) {
+    showStatus(lockedStopLine(id));
+    return;
+  }
   const loc = LOCATIONS.find((l) => l.id === id);
   if (route?.loc.id !== id) startRoute(loc);
-});
+}
+gameMap.onPointerTap(onPointerTapped);
 els.route.addEventListener('click', (e) => {
   if (e.target.closest('[data-stop-route]')) stopRoute();
 });
@@ -461,6 +467,7 @@ if (new URLSearchParams(location.search).has('e2e')) {
     state: () => demo,
     setStep: (step) => setDemo({ ...demo, step }),
     tapStop: onStopTapped,
+    tapPointer: (id) => onPointerTapped(id),
     // Puts the player next to a stop, in range.
     place: (id) => placePlayer(standAt(LOCATIONS.find((l) => l.id === id))),
     // True when the player stands within the stop's reach.

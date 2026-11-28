@@ -105,4 +105,22 @@ const centre = (sel) => `(() => { const r = document.querySelector(${JSON.string
   t.ok((await page.ev(`document.querySelector('#status').textContent`)).includes('echte game'), 'another stop still says it is played in the real game');
   page.close();
 }
+// 6. The pointer at the screen edge does not start a route before the Route step.
+{
+  const page = await open({ url: `${BASE}?e2e` });
+  await page.ev('localStorage.clear()');
+  await page.reload();
+  await page.waitFor(`!!document.querySelector('#splashStart')`, 8000);
+  await page.tap('#splashStart');
+  await sleep(1200);
+  await page.ev(`document.querySelectorAll('.demo-talk').forEach((d) => d.remove())`);
+  for (const step of ['rotate', 'profile', 'go']) {
+    await page.ev(`window.__demo.setStep('${step}'); window.__demo.run()`);
+    await sleep(300);
+    await page.ev(`window.__demo.tapPointer(window.__demo.state().nextId)`);
+    await sleep(500);
+    t.ok((await page.ev('window.__demo.route()')) === null, `edge pointer at ${step}: no route yet`);
+  }
+  page.close();
+}
 t.done();
